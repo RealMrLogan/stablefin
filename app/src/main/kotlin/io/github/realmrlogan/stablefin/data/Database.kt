@@ -104,6 +104,8 @@ data class DownloadEntity(
     val fraction: Float = 0f,
     val speed: Float? = null,
     val remainingMs: Long? = null,
+    /** Why the conversion is slow, or null if it is not. */
+    val slowReason: String? = null,
     val error: String? = null,
     val mediaFile: String? = null,
     val subtitleFile: String? = null,
@@ -210,13 +212,13 @@ interface DownloadDao {
     @Upsert
     suspend fun upsert(downloads: List<DownloadEntity>)
 
-    @Query("UPDATE downloads SET state = :to, error = :error, speed = NULL, remainingMs = NULL WHERE itemId = :id AND state = :from")
+    @Query("UPDATE downloads SET state = :to, error = :error, speed = NULL, remainingMs = NULL, slowReason = NULL WHERE itemId = :id AND state = :from")
     suspend fun move(id: String, from: DownloadState, to: DownloadState, error: String? = null): Int
 
-    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL WHERE itemId = :id AND state IN ('Queued', 'Running')")
+    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL, slowReason = NULL WHERE itemId = :id AND state IN ('Queued', 'Running')")
     suspend fun pause(id: String)
 
-    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL WHERE state IN ('Queued', 'Running')")
+    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL, slowReason = NULL WHERE state IN ('Queued', 'Running')")
     suspend fun pauseAll()
 
     @Query("UPDATE downloads SET state = 'Queued', error = NULL WHERE itemId = :id AND state IN ('Paused', 'Failed')")
@@ -226,20 +228,20 @@ interface DownloadDao {
     suspend fun resumeAll()
 
     /** After the process was killed, nothing is really running. */
-    @Query("UPDATE downloads SET state = 'Queued', speed = NULL, remainingMs = NULL WHERE state = 'Running'")
+    @Query("UPDATE downloads SET state = 'Queued', speed = NULL, remainingMs = NULL, slowReason = NULL WHERE state = 'Running'")
     suspend fun requeueInterrupted()
 
     @Query("UPDATE downloads SET position = :position WHERE itemId = :id")
     suspend fun setPosition(id: String, position: Long)
 
     @Query(
-        """UPDATE downloads SET bytes = :bytes, fraction = :fraction, speed = :speed, remainingMs = :remainingMs
+        """UPDATE downloads SET bytes = :bytes, fraction = :fraction, speed = :speed, remainingMs = :remainingMs, slowReason = :slowReason
         WHERE itemId = :id AND state = 'Running'""",
     )
-    suspend fun progress(id: String, bytes: Long, fraction: Float, speed: Float?, remainingMs: Long?)
+    suspend fun progress(id: String, bytes: Long, fraction: Float, speed: Float?, remainingMs: Long?, slowReason: String?)
 
     @Query(
-        """UPDATE downloads SET state = 'Done', bytes = :bytes, fraction = 1, speed = NULL, remainingMs = NULL,
+        """UPDATE downloads SET state = 'Done', bytes = :bytes, fraction = 1, speed = NULL, remainingMs = NULL, slowReason = NULL,
         error = NULL, mediaFile = :media, subtitleFile = :subtitles, qualityLabel = COALESCE(:label, qualityLabel)
         WHERE itemId = :id""",
     )
@@ -262,8 +264,8 @@ class OnlyH264 : AutoMigrationSpec {
 
 @Database(
     entities = [ItemEntity::class, DownloadEntity::class],
-    version = 3,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class)],
+    version = 4,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4)],
 )
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {

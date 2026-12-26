@@ -1,0 +1,369 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "2995500621f650ae8b3b517854fb21f0",
+    "entities": [
+      {
+        "tableName": "items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, `name` TEXT NOT NULL, `sortName` TEXT NOT NULL, `year` INTEGER, `runtimeTicks` INTEGER NOT NULL, `overview` TEXT, `genres` TEXT NOT NULL, `seriesId` TEXT, `seriesName` TEXT, `season` INTEGER, `episode` INTEGER, `imageTag` TEXT, `dateCreated` TEXT NOT NULL, `sourceBytes` INTEGER, `sourceBitrate` INTEGER, `sourceWidth` INTEGER, `sourceHeight` INTEGER, `sourceCodec` TEXT, `sourceBitDepth` INTEGER, `sourceRange` TEXT, `sourceProfile` TEXT, `sourceFrameRate` REAL, `container` TEXT, `tracks` TEXT NOT NULL, `positionTicks` INTEGER NOT NULL, `played` INTEGER NOT NULL, `lastPlayedAt` INTEGER NOT NULL, `dirtyAt` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortName",
+            "columnName": "sortName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runtimeTicks",
+            "columnName": "runtimeTicks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "overview",
+            "columnName": "overview",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "genres",
+            "columnName": "genres",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seriesId",
+            "columnName": "seriesId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "seriesName",
+            "columnName": "seriesName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "season",
+            "columnName": "season",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "episode",
+            "columnName": "episode",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imageTag",
+            "columnName": "imageTag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dateCreated",
+            "columnName": "dateCreated",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceBytes",
+            "columnName": "sourceBytes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceBitrate",
+            "columnName": "sourceBitrate",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceWidth",
+            "columnName": "sourceWidth",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceHeight",
+            "columnName": "sourceHeight",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceCodec",
+            "columnName": "sourceCodec",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceBitDepth",
+            "columnName": "sourceBitDepth",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceRange",
+            "columnName": "sourceRange",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceProfile",
+            "columnName": "sourceProfile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceFrameRate",
+            "columnName": "sourceFrameRate",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "container",
+            "columnName": "container",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tracks",
+            "columnName": "tracks",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "positionTicks",
+            "columnName": "positionTicks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "played",
+            "columnName": "played",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPlayedAt",
+            "columnName": "lastPlayedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dirtyAt",
+            "columnName": "dirtyAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_items_type_sortName",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "sortName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_items_type_sortName` ON `${TABLE_NAME}` (`type`, `sortName`)"
+          },
+          {
+            "name": "index_items_seriesId",
+            "unique": false,
+            "columnNames": [
+              "seriesId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_items_seriesId` ON `${TABLE_NAME}` (`seriesId`)"
+          },
+          {
+            "name": "index_items_dirtyAt",
+            "unique": false,
+            "columnNames": [
+              "dirtyAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_items_dirtyAt` ON `${TABLE_NAME}` (`dirtyAt`)"
+          }
+        ]
+      },
+      {
+        "tableName": "downloads",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`itemId` TEXT NOT NULL, `state` TEXT NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `videoBitrate` INTEGER NOT NULL, `audioBitrate` INTEGER NOT NULL, `resolution` TEXT NOT NULL, `qualityLabel` TEXT NOT NULL, `audioIndex` INTEGER, `audioLabel` TEXT, `subtitleIndex` INTEGER, `subtitleLabel` TEXT, `extension` TEXT NOT NULL, `folder` TEXT NOT NULL, `onCard` INTEGER NOT NULL, `expectedBytes` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `fraction` REAL NOT NULL, `speed` REAL, `remainingMs` INTEGER, `slowReason` TEXT, `error` TEXT, `mediaFile` TEXT, `subtitleFile` TEXT, PRIMARY KEY(`itemId`))",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "itemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoBitrate",
+            "columnName": "videoBitrate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "audioBitrate",
+            "columnName": "audioBitrate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resolution",
+            "columnName": "resolution",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "qualityLabel",
+            "columnName": "qualityLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "audioIndex",
+            "columnName": "audioIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "audioLabel",
+            "columnName": "audioLabel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "subtitleIndex",
+            "columnName": "subtitleIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "subtitleLabel",
+            "columnName": "subtitleLabel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "extension",
+            "columnName": "extension",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "folder",
+            "columnName": "folder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onCard",
+            "columnName": "onCard",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expectedBytes",
+            "columnName": "expectedBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fraction",
+            "columnName": "fraction",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "speed",
+            "columnName": "speed",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "remainingMs",
+            "columnName": "remainingMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "slowReason",
+            "columnName": "slowReason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mediaFile",
+            "columnName": "mediaFile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "subtitleFile",
+            "columnName": "subtitleFile",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "itemId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_downloads_state_position",
+            "unique": false,
+            "columnNames": [
+              "state",
+              "position"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_downloads_state_position` ON `${TABLE_NAME}` (`state`, `position`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2995500621f650ae8b3b517854fb21f0')"
+    ]
+  }
+}

@@ -108,12 +108,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val folder = File(row.folder)
         // Conversion speed is only meaningful in memory, but the queue screen reads it from the row.
         var lastWrite = 0L
-        val name = graph.db.items().get(row.itemId)?.name.orEmpty()
-        val media = Downloader(client, hasSpace = { roomLeft(folder) > keepFree }).download(row.toRequest(), folder) { p ->
+        val item = graph.db.items().get(row.itemId)
+        val name = item?.name.orEmpty()
+        val is4K = Format.resolution(item?.sourceWidth, item?.sourceHeight) == "4K"
+        val media = Downloader(client, hasSpace = { roomLeft(folder) > keepFree }, maxConversions = if (is4K) 4 else 6).download(row.toRequest(), folder) { p ->
             val now = System.currentTimeMillis()
             if (now - lastWrite < PROGRESS_EVERY_MS && p.fraction < 1f) return@download
             lastWrite = now
-            dao.progress(row.itemId, p.bytes, p.fraction, p.speed, p.remainingMs)
+            dao.progress(row.itemId, p.bytes, p.fraction, p.speed, p.remainingMs, item?.let { slowReason(it, p) })
             notify(name, p.fraction)
         }
         val made = media.made

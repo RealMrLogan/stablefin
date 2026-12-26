@@ -29,7 +29,7 @@ cannot be resumed, because the server does not know its size or its bytes in adv
 conversion as HLS instead: a fixed list of short pieces, about 10 seconds each. Every finished piece stays on the
 tablet, and the server can start converting again from any piece. After an interruption at most one piece is fetched again.
 
-One conversion does not always use the whole processor of the server, so the app starts a second and a third one for
+One conversion does not always use the whole processor of the server, so the app starts more of them, up to six, for
 other parts of the video. It keeps each only if the download gets clearly faster, which leaves a busy server alone.
 Transcode throttling on the server can stay on.
 

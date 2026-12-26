@@ -147,9 +147,9 @@ class DownloaderTest {
         assertEquals(listOf("s2:1", "s2:2"), fake.pieces)
     }
 
-    private fun longDownload(folder: File, length: Int = 120, onProgress: suspend (DownloadProgress) -> Unit = {}) = runBlocking {
+    private fun longDownload(folder: File, length: Int = 120, restMs: Long = 300, onProgress: suspend (DownloadProgress) -> Unit = {}) = runBlocking {
         fake.length = length
-        Downloader(client, retryDelaysMs = listOf(1, 1), measureMs = 100).download(request, folder, onProgress)
+        Downloader(client, retryDelaysMs = listOf(1, 1), measureMs = 100, restMs = restMs).download(request, folder, onProgress)
         assertEquals(length, folder.listFiles()!!.count { it.extension == "ts" })
         assertEquals("no piece is converted twice", length, fake.pieces.size)
         assertEquals("every conversion is stopped", fake.pieces.map { it.substringBefore(':') }.toSet(), fake.stopped.toSet())
@@ -160,19 +160,49 @@ class DownloaderTest {
         fake.pieceMs = 30
         val seen = mutableListOf<DownloadProgress>()
         longDownload(temp.newFolder()) { seen += it }
-        assertTrue("${fake.stopped}", fake.stopped.size >= 3)
+        assertTrue("${fake.stopped}", fake.stopped.size >= 5)
         assertEquals("fractions only grow", seen.map { it.fraction }.sorted(), seen.map { it.fraction })
         assertEquals(1f, seen.last().fraction)
+    }
+
+    @Test
+    fun `a slow server gets a second conversion after a few pieces`() {
+        fake.pieceMs = 200
+        longDownload(temp.newFolder(), length = 40)
+        assertTrue("${fake.pieces}", fake.pieces.indexOfFirst { it.startsWith("s2:") } in 1..12)
+    }
+
+    @Test
+    fun `reports the current speed and what holds it back`() {
+        fake.pieceMs = 100
+        val seen = mutableListOf<DownloadProgress>()
+        longDownload(temp.newFolder(), length = 20) { seen += it }
+        assertTrue(seen.all { !it.isNetworkSlow && (it.speed ?: 1f) > 0 })
+        assertTrue("${seen.map { it.conversions }}", seen.maxOf { it.conversions } >= 1)
     }
 
     @Test
     fun `a busy server gets one conversion at a time`() {
         fake.pieceMs = 100
         fake.isBusy = true
-        longDownload(temp.newFolder(), length = 50)
+        longDownload(temp.newFolder(), length = 50, restMs = 60_000)
         val sessions = fake.pieces.map { it.substringBefore(':') }
         assertTrue("only the trial used a second one: $sessions", sessions.count { it == "s2" } < 12)
         assertFalse(sessions.zipWithNext().any { (a, b) -> a == "s3" && b == "s1" })
+    }
+
+    @Test
+    fun `makes room when somebody else needs the server, and comes back`() {
+        fake.pieceMs = 30
+        val conversions = mutableListOf<Int>()
+        longDownload(temp.newFolder(), length = 300) {
+            conversions += it.conversions
+            if (conversions.size == 150) fake.pieceMs = 150
+        }
+        assertTrue("$conversions", conversions.take(150).max() >= 3)
+        val dropped = conversions.drop(150).indexOf(1)
+        assertTrue("$conversions", dropped >= 0)
+        assertTrue("$conversions", conversions.drop(150 + dropped).max() > 1)
     }
 
     @Test

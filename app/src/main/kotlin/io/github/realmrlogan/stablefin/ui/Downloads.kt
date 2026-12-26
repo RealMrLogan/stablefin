@@ -218,6 +218,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Words("${Format.size(download.bytes)} downloaded, ${Format.expected(download)}", Type.Strong)
                     Words(pace(row), Type.Label, color = Tide.Mist)
+                    download.slowReason?.let { Words(it, Type.Label, color = Tide.Mist) }
                 }
             }
         }
@@ -240,6 +241,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                     Words("${Format.size(download.bytes)} downloaded, ${Format.expected(download)}", Type.Button, Modifier.weight(1f))
                     Words(pace(row), Type.Body, color = Tide.Mist)
                 }
+                download.slowReason?.let { Words(it, Type.Body, color = Tide.Mist) }
             }
         }
     }
@@ -247,7 +249,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
 
 private fun pace(row: DownloadWithItem): String {
     val left = row.download.remainingMs?.let(Format::remaining)
-    val speed = row.download.speed?.let { "Conversion speed: %.1fx.".format(Locale.ROOT, it) }
+    val speed = row.download.speed?.let { "Current speed: %.1fx.".format(Locale.ROOT, it) }
     return listOfNotNull(left?.let { "$it." }, speed).joinToString(" ").ifEmpty { "Waiting for the server." }
 }
 

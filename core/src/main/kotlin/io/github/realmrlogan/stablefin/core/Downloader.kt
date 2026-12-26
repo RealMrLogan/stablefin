@@ -4,6 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -39,9 +41,13 @@ sealed interface DownloadRequest {
 data class DownloadProgress(
     val bytes: Long,
     val fraction: Float,
-    /** Seconds of video fetched per second, for conversions. */
+    /** Seconds of video fetched per second over the last minute, for conversions. */
     val speed: Float? = null,
     val remainingMs: Long? = null,
+    /** How many conversions the server runs for this download. */
+    val conversions: Int = 0,
+    /** Whether receiving the pieces takes longer than waiting for the server to make them. */
+    val isNetworkSlow: Boolean = false,
 )
 
 /** [made] is what the server really made, which can differ from what it was asked for. Null for original files. */
@@ -65,6 +71,10 @@ class Downloader(
     private val retryDelaysMs: List<Long> = listOf(1_000, 3_000, 8_000, 20_000),
     /** How long to measure the speed before and after adding a conversion. */
     private val measureMs: Long = 20_000,
+    /** How long to leave a busy server alone before trying several conversions again. */
+    private val restMs: Long = 10 * 60_000,
+    /** Each one takes memory on the server: about 0.2 GB, and 0.6 GB for a 4K original. */
+    private val maxConversions: Int = 6,
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     suspend fun download(
@@ -110,7 +120,7 @@ class Downloader(
             transcode = null
             coroutineScope {
                 val workers = this
-                val helpers = launch { addHelpers(shares, tally) { workers.launch { fetchShare(it, shares, request, manifest, folder, null, tally) } } }
+                val helpers = launch { balance(shares, tally) { workers.launch { fetchShare(it, shares, request, manifest, folder, null, tally) } } }
                 fetchShare(0, shares, request, manifest, folder, first, tally)
                 helpers.cancel()
             }
@@ -133,21 +143,38 @@ class Downloader(
     }
 
     /**
-     * One conversion can leave most of a processor idle: above all a large one. Several at once use the rest,
-     * but on a busy server they only take time from the people streaming. So this adds one at a time, and takes it
-     * back unless it clearly helps.
+     * One conversion can leave most of a processor idle. Several at once use the rest, but on a busy server they only
+     * take time from the people streaming. So this adds one at a time while that clearly helps. If the download
+     * becomes much slower later, somebody else needs the server: this drops to one conversion, and tries again
+     * after a rest.
      */
-    private suspend fun addHelpers(shares: Shares, tally: Tally, start: (worker: Int) -> Unit) {
-        // The first pieces include the time a conversion takes to start.
-        tally.measure(0, shares)
-        var speed = tally.measure(measureMs, shares)
-        for (worker in 1 until PARALLEL) {
-            if (!shares.add(worker)) return
-            start(worker)
-            tally.measure(0, shares)
-            val faster = tally.measure(measureMs, shares)
-            if (faster < speed * WORTHWHILE) return shares.retire(worker)
-            speed = faster
+    private suspend fun balance(shares: Shares, tally: Tally, start: (worker: Int) -> Unit) {
+        while (true) {
+            val helpers = mutableListOf<Int>()
+            // The first pieces include the time a conversion takes to start.
+            tally.measure(0, 1, shares)
+            var speed = tally.measure(measureMs, 1, shares)
+            while (helpers.size + 1 < maxConversions) {
+                val worker = shares.add() ?: break
+                start(worker)
+                helpers += worker
+                val running = helpers.size + 1
+                tally.measure(0, running, shares)
+                val faster = tally.measure(measureMs, running, shares)
+                if (faster < speed * (1 + WORTHWHILE / running)) {
+                    shares.retire(worker)
+                    helpers -= worker
+                    break
+                }
+                speed = faster
+            }
+            while (helpers.isNotEmpty()) {
+                val now = tally.measure(3 * measureMs, helpers.size + 1, shares)
+                if (now >= speed * MUCH_SLOWER && !shares.isDone) continue
+                helpers.forEach(shares::retire)
+                helpers.clear()
+            }
+            delay(restMs)
         }
     }
 
@@ -166,8 +193,12 @@ class Downloader(
     ) {
         var transcode = first
         var last: Int? = null
+        if (first != null) tally.conversions.incrementAndGet()
         suspend fun leave() {
-            transcode?.let { close(it) }
+            transcode?.let {
+                tally.conversions.decrementAndGet()
+                close(it)
+            }
             transcode = null
         }
         try {
@@ -180,9 +211,12 @@ class Downloader(
                     // so always continue in a new one.
                     retrying(onRetry = { leave() }) {
                         if (!hasSpace()) throw LowSpaceException()
-                        val current = transcode ?: open(request).also { transcode = it }
+                        val current = transcode ?: open(request).also {
+                            transcode = it
+                            tally.conversions.incrementAndGet()
+                        }
                         if (current.segments.size != manifest.durations.size || !fits(manifest.made, current.made)) throw SourceChangedException()
-                        fetchSegment(current.segments[index].url, file)
+                        fetchSegment(current.segments[index].url, file, tally)
                     }
                 } catch (e: IOException) {
                     // A server that does not manage several conversions at once can still do them one by one.
@@ -200,16 +234,16 @@ class Downloader(
 
     /** The missing pieces, in one run for each worker. Whoever has none left takes over part of another run. */
     private class Shares(missing: List<Int>) {
-        private val runs = MutableList(PARALLEL) { ArrayDeque<Int>() }.also { it[0] = ArrayDeque(missing) }
+        private val runs = mutableListOf(ArrayDeque(missing))
         private val retired = mutableSetOf<Int>()
 
         val isDone: Boolean @Synchronized get() = runs.all { it.isEmpty() }
 
-        /** Gives a new worker its run, or returns false if there is too little left to share. */
+        /** Gives a new worker its run, or returns null if there is too little left to share. */
         @Synchronized
-        fun add(worker: Int): Boolean {
-            runs[worker] = takeOver() ?: return false
-            return true
+        fun add(): Int? {
+            runs += takeOver() ?: return null
+            return runs.lastIndex
         }
 
         /** The worker stops after its current piece, and the others finish its run. */
@@ -239,6 +273,9 @@ class Downloader(
         }
     }
 
+    /** How much had been [fetched] when a piece arrived. */
+    private class Arrival(val at: Long, val fetched: Double)
+
     /** Adds up what all workers have fetched. */
     private inner class Tally(private val durations: List<Double>, private val onProgress: suspend (DownloadProgress) -> Unit) {
         private val lock = Mutex()
@@ -247,13 +284,23 @@ class Downloader(
         private var bytes = 0L
         private var seconds = 0.0
         private val fetched = MutableStateFlow(0.0)
+        private val recent = ArrayDeque(listOf(Arrival(startedAt, 0.0)))
+        private val waitingNs = AtomicLong()
+        private val receivingNs = AtomicLong()
+        val conversions = AtomicInteger()
 
-        /** Seconds of video fetched per second from now on, over at least [ms] and a few pieces. */
-        suspend fun measure(ms: Long, shares: Shares): Double {
+        /** Notes how long one piece took to make and to arrive. */
+        fun timed(waiting: Long, receiving: Long) {
+            waitingNs.addAndGet(waiting)
+            receivingNs.addAndGet(receiving)
+        }
+
+        /** Seconds of video fetched per second from now on, over at least [ms] and a few pieces of each worker. */
+        suspend fun measure(ms: Long, workers: Int, shares: Shares): Double {
             val before = fetched.value
             val from = nanoTime()
             delay(ms)
-            fetched.first { it - before >= MEASURED_SECONDS || shares.isDone }
+            fetched.first { it - before >= workers * MEASURED_SECONDS || shares.isDone }
             return (fetched.value - before) / ((nanoTime() - from) / 1e9)
         }
 
@@ -268,16 +315,26 @@ class Downloader(
             bytes += size
             seconds += durations[index]
             fetched.value += durations[index]
-            val elapsed = (nanoTime() - startedAt) / 1e9
-            val speed = if (elapsed > 0) fetched.value / elapsed else null
+            val speed = recentSpeed()
             onProgress(
                 DownloadProgress(
                     bytes = bytes,
                     fraction = (seconds / total).toFloat(),
                     speed = speed?.toFloat(),
                     remainingMs = speed?.let { ((total - seconds) / it * 1000).toLong() },
+                    conversions = conversions.get(),
+                    isNetworkSlow = receivingNs.get() > waitingNs.get(),
                 ),
             )
+        }
+
+        /** An average since the start would hide for a long time that the download became faster or slower. */
+        private fun recentSpeed(): Double? {
+            val now = nanoTime()
+            recent.addLast(Arrival(now, fetched.value))
+            while (recent.size > 2 && now - recent[1].at >= RECENT_NS) recent.removeFirst()
+            val since = recent.first()
+            return if (now > since.at) (fetched.value - since.fetched) / ((now - since.at) / 1e9) else null
         }
     }
 
@@ -327,9 +384,14 @@ class Downloader(
         }
     }
 
-    private suspend fun fetchSegment(url: HttpUrl, target: File) {
+    private suspend fun fetchSegment(url: HttpUrl, target: File, tally: Tally) {
         val part = File(target.path + PART)
-        client.stream(url, patient = true) { response -> response.copyTo(part) }
+        val askedAt = nanoTime()
+        client.stream(url, patient = true) { response ->
+            val answeredAt = nanoTime()
+            response.copyTo(part)
+            tally.timed(waiting = answeredAt - askedAt, receiving = nanoTime() - answeredAt)
+        }
         if (!isTransportStream(part)) {
             part.delete()
             throw IOException("The server returned a damaged piece")
@@ -489,13 +551,16 @@ class Downloader(
     }
 
     companion object {
-        /** Conversions at once. More could use up the memory of a small server. */
-        private const val PARALLEL = 3
+        /** How much of a fair share another conversion has to add. On an idle server it adds a whole one. */
+        private const val WORTHWHILE = 0.5
 
-        /** How much faster another conversion has to make the download. */
-        private const val WORTHWHILE = 1.25
+        /** Films vary, so a smaller drop says nothing about the server. */
+        private const val MUCH_SLOWER = 0.6
 
-        private const val MEASURED_SECONDS = 60.0
+        /** For each worker. Few enough that a slow server also gets to full speed soon. */
+        private const val MEASURED_SECONDS = 20.0
+
+        private const val RECENT_NS = 60_000_000_000L
 
         /** In pieces. Starting a conversion takes a few seconds, so shorter runs are not worth one. */
         private const val SHORTEST_RUN = 6
