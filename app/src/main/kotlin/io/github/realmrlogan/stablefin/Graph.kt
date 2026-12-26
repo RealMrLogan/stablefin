@@ -58,6 +58,7 @@ class Graph(private val app: Application) {
         .stateIn(scope, SharingStarted.Eagerly, settings.session.value?.let { clientFor(it.serverUrl, it.token, it.userId) })
 
     val connection = Connection(client)
+
     /** For the worker, which moves a download through its states. */
     val downloadTable: DownloadDao get() = db.downloads()
 

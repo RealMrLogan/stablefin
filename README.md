@@ -72,6 +72,10 @@ For a signed release build, create `keystore.properties` with `storeFile`, `stor
 
 - `core`: plain Kotlin. Jellyfin API, size and quality maths, the downloader.
 - `app`: the Android app. Room database, WorkManager queue, Compose screens, Media3 playback.
+  - `data`: the library copy, settings and the connection. Works from the database, so it needs no server.
+  - `download`: the queue, the worker, storage, and what the device can play.
+  - `ui`: one file for each page and one for its model. Models get only the parts they use, never the database.
+  - `Graph.kt` creates these parts and hands them out.
 
 The Barlow typeface is used under the SIL Open Font License, see `third_party/Barlow-OFL.txt`.
 
