@@ -8,8 +8,10 @@ import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.data.TrackKind
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.VideoNeed
+import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.unplayablePart
 import io.github.realmrlogan.stablefin.ui.chooseState
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -73,10 +75,12 @@ class PlayableTest {
         assertEquals("60 fps H.264 video", movie.copy(sourceFrameRate = 59.94).unplayablePart(slow, null))
     }
 
+    private val storage = Volume(File("/a"), false, 50_000_000_000, 60_000_000_000)
+
     @Test
     fun `the original is offered only where it plays`() {
         val large = movie.copy(sourceBytes = 20_000_000_000)
-        val state = chooseState(large, Settings(), null, SimpleTablet).copy(bytes = 20_000_000_000)
+        val state = chooseState(large, Settings(), storage, SimpleTablet).copy(bytes = 20_000_000_000)
         assertNull(state.choice.spec)
         val converted = state.copy(bytes = state.smaller)
         assertNotNull("one step down is the largest conversion", converted.choice.spec)
@@ -84,8 +88,8 @@ class PlayableTest {
         assertNotNull("a chosen resolution needs a conversion", state.copy(keep = Resolution.P720).choice.spec)
 
         val hevc = audio("eng" to "dts").copy(sourceCodec = "hevc", sourceBytes = 2_000_000_000)
-        assertEquals("H.264 needs more room than HEVC", 4_000_000_000, chooseState(hevc, Settings(), null, SimpleTablet).range.last)
-        val dts = chooseState(audio("eng" to "dts"), Settings(), null, SimpleTablet).copy(bytes = 20_000_000_000)
+        assertEquals("H.264 needs more room than HEVC", 4_000_000_000, chooseState(hevc, Settings(), storage, SimpleTablet).range.last)
+        val dts = chooseState(audio("eng" to "dts"), Settings(), storage, SimpleTablet).copy(bytes = 20_000_000_000)
         assertNotNull(dts.choice.spec)
         assertEquals("the size reaches the best the server can make", 9e9, dts.expectedBytes.toDouble(), 1e8)
     }

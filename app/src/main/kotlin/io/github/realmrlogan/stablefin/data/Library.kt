@@ -3,23 +3,44 @@ package io.github.realmrlogan.stablefin.data
 import io.github.realmrlogan.stablefin.core.ItemDto
 import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.UserDataUpdate
-import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Copies the library into the database. Screens read only the database, so they never wait for the network. */
 class Library(
-    private val db: StablefinDatabase,
+    private val items: ItemDao,
     private val client: () -> JellyfinClient?,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing
+
+    fun movies(): Flow<List<Poster>> = items.posters(ItemType.Movie)
+
+    fun shows(): Flow<List<Poster>> = items.posters(ItemType.Series)
+
+    /** The poster of each show. Episodes have none of their own. */
+    fun showTags(): Flow<Map<String, String?>> = shows().map { shows -> shows.associateBy({ it.id }, { it.imageTag }) }
+
+    fun observe(id: String): Flow<ItemEntity?> = items.observe(id)
+
+    fun episodes(showId: String): Flow<List<ItemEntity>> = items.episodes(showId)
+
+    suspend fun get(id: String): ItemEntity? = items.get(id)
+
+    suspend fun search(text: String): List<Poster> = items.search(escapeLike(text.trim()))
+
+    /** Adds the videos the library does not have yet. */
+    suspend fun keep(videos: List<ItemEntity>) = items.upsert(videos.filter { items.get(it.id) == null })
+
+    suspend fun clear() = items.clear()
 
     /** Sends watch progress first, so the server's older copy cannot overwrite it. */
     suspend fun sync(): Unit = mutex.withLock {
@@ -44,22 +65,22 @@ class Library(
         val client = client() ?: return
         val episodes = client.episodes(seriesId)
         save(episodes)
-        removeMissing(db.items().episodeIds(seriesId), episodes.mapTo(HashSet()) { it.id })
+        removeMissing(items.episodeIds(seriesId), episodes.mapTo(HashSet()) { it.id })
     }
 
     suspend fun recordProgress(id: String, positionTicks: Long, runtimeTicks: Long) {
         val finished = runtimeTicks > 0 && positionTicks >= runtimeTicks * WATCHED_FRACTION
-        db.items().setProgress(id, if (finished) 0 else positionTicks, finished, now())
+        items.setProgress(id, if (finished) 0 else positionTicks, finished, now())
     }
 
     suspend fun sendProgress() = mutex.withLock { client()?.let { sendProgress(it) } }
 
     private suspend fun sendProgress(client: JellyfinClient) {
-        for (item in db.items().dirty()) {
+        for (item in items.dirty()) {
             val changedAt = item.dirtyAt ?: continue
             val remote = client.item(item.id)
             if (remote == null) {
-                db.items().markSynced(item.id, changedAt)
+                items.markSynced(item.id, changedAt)
                 continue
             }
             // Someone watched it further on another device after this one went offline: keep the newer state.
@@ -70,7 +91,7 @@ class Library(
                     UserDataUpdate(item.positionTicks, item.played, Instant.ofEpochMilli(changedAt).toString()),
                 )
             }
-            db.items().markSynced(item.id, changedAt)
+            items.markSynced(item.id, changedAt)
         }
     }
 
@@ -84,21 +105,21 @@ class Library(
             start += page.items.size
             if (page.items.isEmpty() || start >= page.totalRecordCount) break
         }
-        removeMissing(db.items().ids(type), seen)
+        removeMissing(items.ids(type), seen)
     }
 
     private suspend fun removeMissing(known: List<String>, seen: Set<String>) {
-        known.filterNot(seen::contains).chunked(SQL_CHUNK).forEach { db.items().deleteUnlessDownloaded(it) }
+        known.filterNot(seen::contains).chunked(SQL_CHUNK).forEach { items.deleteUnlessDownloaded(it) }
     }
 
-    private suspend fun save(items: List<ItemDto>) {
-        val known = items.map { it.id }.chunked(SQL_CHUNK).flatMap { db.items().getAll(it) }.associateBy { it.id }
-        val changed = items.mapNotNull { dto ->
+    private suspend fun save(found: List<ItemDto>) {
+        val known = found.map { it.id }.chunked(SQL_CHUNK).flatMap { items.getAll(it) }.associateBy { it.id }
+        val changed = found.mapNotNull { dto ->
             val old = known[dto.id]
             dto.toEntity(old)?.takeIf { it != old }
         }
         // Writing only what changed keeps open screens from redrawing for nothing.
-        if (changed.isNotEmpty()) db.items().upsert(changed)
+        if (changed.isNotEmpty()) items.upsert(changed)
     }
 
     private companion object {
@@ -164,5 +185,4 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
 internal fun parseTime(text: String?): Long =
     text?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: 0L
 
-/** True for the ordinary "cannot reach the server" case, which the app treats as being offline. */
-fun Throwable.isConnectionProblem(): Boolean = this is IOException
+internal fun escapeLike(text: String) = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

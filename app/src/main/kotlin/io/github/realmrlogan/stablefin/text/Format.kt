@@ -1,12 +1,16 @@
-package io.github.realmrlogan.stablefin.ui
+package io.github.realmrlogan.stablefin.text
 
+import android.content.res.Resources
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
-import io.github.realmrlogan.stablefin.download.thisDevice
 import java.util.Locale
+
+/** What to call this device in the app's texts. Reads the whole screen, so split screen does not change it. */
+val thisDevice: String
+    get() = if (Resources.getSystem().configuration.smallestScreenWidthDp < 600) "phone" else "tablet"
 
 object Format {
     fun size(bytes: Long): String = when {

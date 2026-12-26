@@ -61,7 +61,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import io.github.realmrlogan.stablefin.data.DownloadState
-import io.github.realmrlogan.stablefin.download.thisDevice
+import io.github.realmrlogan.stablefin.data.PosterImage
+import io.github.realmrlogan.stablefin.text.thisDevice
 
 private val control = RoundedCornerShape(Tide.ControlRadius)
 

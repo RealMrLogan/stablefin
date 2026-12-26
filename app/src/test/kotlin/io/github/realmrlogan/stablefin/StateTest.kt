@@ -10,11 +10,11 @@ import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.VideoNeed
 import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.limits
-import io.github.realmrlogan.stablefin.ui.Format
+import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.ui.SeasonEdits
 import io.github.realmrlogan.stablefin.ui.SettingsFacts
 import io.github.realmrlogan.stablefin.ui.chooseState
-import io.github.realmrlogan.stablefin.ui.escapeLike
+import io.github.realmrlogan.stablefin.data.escapeLike
 import io.github.realmrlogan.stablefin.ui.seasonState
 import io.github.realmrlogan.stablefin.ui.trade
 import java.io.File

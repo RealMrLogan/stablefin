@@ -23,8 +23,8 @@ android {
         // Fire OS 8 is Android 11 (API 30). 26 covers older tablets without extra work.
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.0-test4"
+        versionCode = 5
+        versionName = "0.1.0-test5"
     }
 
     signingConfigs {
@@ -103,6 +103,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

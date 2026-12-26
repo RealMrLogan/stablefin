@@ -44,7 +44,7 @@ class LibraryTest {
         val client = JellyfinClient(
             JellyfinClient.defaultHttpClient(), DeviceIdentity("d", "t", "1"), server.url("/").toString(), "token", "user",
         )
-        library = Library(db, { client }, { now })
+        library = Library(db.items(), { client }, { now })
     }
 
     @After

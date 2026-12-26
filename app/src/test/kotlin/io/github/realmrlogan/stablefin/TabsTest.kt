@@ -45,8 +45,8 @@ class TabsTest {
         val graph = ApplicationProvider.getApplicationContext<StablefinApp>().graph
         graph.settings.signIn(Session("http://127.0.0.1:1", "user", "token"))
         runBlocking {
-            graph.db.items().upsert(listOf("Alpha", "Beta").map { ItemEntity(it, ItemType.Movie, it, it) })
-            graph.db.downloads().upsert(listOf(download("Alpha", DownloadState.Done), download("Beta", DownloadState.Paused)))
+            graph.library.keep(listOf("Alpha", "Beta").map { ItemEntity(it, ItemType.Movie, it, it) })
+            graph.downloadTable.upsert(listOf(download("Alpha", DownloadState.Done), download("Beta", DownloadState.Paused)))
         }
         compose.setContent { StablefinTheme { AppRoot(graph) } }
 

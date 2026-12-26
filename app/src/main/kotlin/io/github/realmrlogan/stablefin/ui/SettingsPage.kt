@@ -33,40 +33,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
-import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.limits
-import io.github.realmrlogan.stablefin.download.thisDevice
+import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 import java.util.Locale
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-
-class SettingsModel(private val graph: Graph) : ViewModel() {
-    val rules: StateFlow<Settings> = graph.settings.settings
-    val server: String get() = graph.settings.lastServer
-    val hasCard: Boolean = graph.volumes.all().any { it.isCard }
-    val hasMobileData: Boolean = graph.hasMobileData
-    val limits: Limits = DeviceDecoders.limits()
-    val storageBytes: Long = graph.volumes.all().minOfOrNull { it.totalBytes } ?: 0
-
-    fun change(edit: (Settings) -> Settings) {
-        val before = rules.value
-        graph.settings.update(edit)
-        val after = rules.value
-        if (before.wifiOnly != after.wifiOnly || before.onlyWhileCharging != after.onlyWhileCharging) {
-            graph.scope.launch { graph.downloads.start(rulesChanged = true) }
-        }
-    }
-
-    fun signOut() = graph.signOut()
-}
 
 enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback("Playback"), Account("Server and account"), About("About") }
 
@@ -74,7 +50,7 @@ enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback
 fun SettingsScreen(model: SettingsModel, section: SettingsSection?, onSection: (SettingsSection?) -> Unit) {
     val rules by model.rules.collectAsStateWithLifecycle()
     val facts = SettingsFacts(model.server, model.hasCard, model.hasMobileData, model.limits, model.storageBytes)
-    SettingsContent(rules, facts, section, onSection, model::change, model::signOut)
+    SettingsContent(rules, facts, section, onSection, model::change, model.signOut)
 }
 
 /** What this device has. A setting that would do nothing here is not shown. */

@@ -1,7 +1,5 @@
 package io.github.realmrlogan.stablefin.download
 
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -9,34 +7,53 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.realmrlogan.stablefin.data.Connection
+import io.github.realmrlogan.stablefin.data.DownloadDao
 import io.github.realmrlogan.stablefin.data.DownloadEntity
+import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
+import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemEntity
+import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.SettingsStore
-import io.github.realmrlogan.stablefin.data.StablefinDatabase
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Everything the screens can do to the download queue. The work itself happens in [DownloadWorker]. */
 class Downloads(
-    private val db: StablefinDatabase,
+    private val dao: DownloadDao,
+    private val library: Library,
     private val volumes: Volumes,
     private val settings: SettingsStore,
     private val workManager: () -> WorkManager,
     private val onQueued: suspend (List<ItemEntity>) -> Unit = {},
 ) {
-    private val dao = db.downloads()
+    fun queue(): Flow<List<DownloadWithItem>> = dao.queue()
 
+    fun finished(): Flow<List<DownloadWithItem>> = dao.finished()
+
+    fun observe(id: String): Flow<DownloadEntity?> = dao.observe(id)
+
+    suspend fun finished(id: String): DownloadEntity? = dao.get(id)?.takeIf { it.state == DownloadState.Done }
+
+    /** Rounded, so a running download does not rebuild a whole grid many times a minute. */
+    fun marks(): Flow<List<DownloadMark>> = dao.marks()
+        .map { list -> list.map { it.copy(fraction = (it.fraction * 20).toInt() / 20f) } }
+        .distinctUntilChanged()
+
+    /** Works without a connection too: the queue waits for the server. */
     suspend fun enqueue(picks: List<Pair<ItemEntity, DownloadChoice>>) {
         if (picks.isEmpty()) return
-        db.items().upsert(picks.map { it.first }.filter { db.items().get(it.id) == null })
+        library.keep(picks.map { it.first })
         var position = dao.lastPosition()
         val rows = picks.map { (item, choice) ->
-            val volume = volumes.pick(choice.onCard) ?: throw IOException("No storage available")
+            val volume = volumes.pick(choice.onCard)
             DownloadEntity(
                 itemId = item.id,
                 state = DownloadState.Queued,
@@ -103,7 +120,7 @@ class Downloads(
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkRequest(
-                        networkRequest(rules.wifiOnly),
+                        Connection.networkRequest(rules.wifiOnly),
                         if (rules.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED,
                     )
                     .setRequiresCharging(rules.onlyWhileCharging)
@@ -116,18 +133,6 @@ class Downloads(
         val policy = if (running && !rulesChanged) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
         manager.enqueueUniqueWork(WORK, policy, request)
     }
-
-    /**
-     * The ready-made network types only accept networks with working internet access. A server at home is reachable
-     * without it, or through a VPN, so neither is required here.
-     */
-    private fun networkRequest(wifiOnly: Boolean): NetworkRequest = NetworkRequest.Builder()
-        .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-        .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-        .apply { if (!wifiOnly) addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR) }
-        .build()
 
     private suspend fun deleteFiles(rows: List<DownloadEntity>) = withContext(Dispatchers.IO) {
         rows.forEach { File(it.folder).deleteRecursively() }

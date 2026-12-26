@@ -14,31 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import io.github.realmrlogan.stablefin.Graph
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.stateIn
-
-class SearchModel(graph: Graph) : ViewModel() {
-    val text = MutableStateFlow("")
-
-    /** Searches the copy on the tablet, so it answers at once and works offline. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val results: StateFlow<List<PosterCell>> = combine(
-        text.mapLatest { if (it.isBlank()) emptyList() else graph.db.items().search(escapeLike(it.trim())) },
-        marks(graph),
-    ) { found, marks -> libraryCells(found, marks, LibraryFilter()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-}
-
-internal fun escapeLike(text: String) = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 @Composable
 fun SearchScreen(model: SearchModel, onOpen: (PosterCell) -> Unit) {

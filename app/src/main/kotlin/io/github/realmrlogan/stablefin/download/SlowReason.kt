@@ -2,7 +2,7 @@ package io.github.realmrlogan.stablefin.download
 
 import io.github.realmrlogan.stablefin.core.DownloadProgress
 import io.github.realmrlogan.stablefin.data.ItemEntity
-import io.github.realmrlogan.stablefin.ui.Format
+import io.github.realmrlogan.stablefin.text.Format
 
 /** Below this, a download takes about as long as watching the video, and people ask why. */
 private const val SLOW = 1.5f

@@ -1,4 +1,4 @@
-package io.github.realmrlogan.stablefin.ui
+package io.github.realmrlogan.stablefin.data
 
 import coil3.key.Keyer as CoilKeyer
 import coil3.map.Mapper as CoilMapper

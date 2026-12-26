@@ -20,49 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Track
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
-import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.subtitleTracks
-import io.github.realmrlogan.stablefin.download.usualChoice
+import io.github.realmrlogan.stablefin.text.Format
 import java.util.Locale
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-data class DetailState(val item: ItemEntity, val download: DownloadEntity?, val usual: DownloadChoice, val online: Boolean)
-
-class DetailModel(private val graph: Graph, private val id: String) : ViewModel() {
-    val state: StateFlow<DetailState?> = combine(
-        graph.db.items().observe(id),
-        graph.db.downloads().observe(id),
-        graph.settings.settings,
-        graph.online,
-    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it, DeviceDecoders), online) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    init {
-        viewModelScope.launch { graph.tryOnline { graph.library.refreshItem(id) } }
-    }
-
-    fun remove() {
-        graph.scope.launch { graph.downloads.remove(listOf(id)) }
-    }
-
-    fun resume() {
-        graph.scope.launch { graph.downloads.resume(id) }
-    }
-}
 
 @Composable
 fun DetailScreen(model: DetailModel, onBack: () -> Unit, onDownload: () -> Unit, onPlay: () -> Unit) {

@@ -35,63 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemType
-import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Volume
-import io.github.realmrlogan.stablefin.download.thisDevice
+import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-data class DownloadsState(
-    val queue: List<DownloadWithItem>,
-    val finished: List<DownloadWithItem>,
-    val showTags: Map<String, String?>,
-    val volumes: List<Volume>,
-    val rules: Settings,
-    val onWifi: Boolean = true,
-    val hasMobileData: Boolean = true,
-)
-
-class DownloadsModel(private val graph: Graph) : ViewModel() {
-    val state: StateFlow<DownloadsState?> = combine(
-        graph.db.downloads().queue(),
-        graph.db.downloads().finished(),
-        graph.db.items().posters(ItemType.Series),
-        graph.settings.settings,
-        graph.onWifi,
-    ) { queue, finished, shows, rules, onWifi ->
-        DownloadsState(queue, finished, shows.associateBy({ it.id }, { it.imageTag }), graph.volumes.all(), rules, onWifi, graph.hasMobileData)
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private fun act(block: suspend () -> Unit) {
-        graph.scope.launch { block() }
-    }
-
-    fun pause(id: String) = act { graph.downloads.pause(id) }
-
-    fun resume(id: String) = act { graph.downloads.resume(id) }
-
-    fun first(id: String) = act { graph.downloads.moveToFront(id) }
-
-    fun remove(ids: List<String>) = act { graph.downloads.remove(ids) }
-
-    fun pauseAll() = act { graph.downloads.pauseAll() }
-
-    fun resumeAll() = act { graph.downloads.resumeAll() }
-}
 
 data class QueueActions(
     val pause: (String) -> Unit = {},

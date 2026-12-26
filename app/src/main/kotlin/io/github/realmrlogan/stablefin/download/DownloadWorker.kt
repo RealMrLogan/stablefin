@@ -31,7 +31,7 @@ import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
-import io.github.realmrlogan.stablefin.ui.Format
+import io.github.realmrlogan.stablefin.text.Format
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -41,16 +41,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Works through the queue one video at a time, because the server converts one video fastest on its own. */
+/** Works through the queue one video at a time. The [Downloader] uses what the server can do for that one. */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val graph = (context.applicationContext as StablefinApp).graph
-    private val dao = graph.db.downloads()
+    private val dao = graph.downloadTable
 
     override suspend fun getForegroundInfo(): ForegroundInfo =
         foreground(applicationContext.getString(R.string.notification_preparing), null)
 
     override suspend fun doWork(): Result {
-        val client = graph.client.value ?: return Result.success()
+        val client = graph.connection.client.value ?: return Result.success()
         goForeground()
         dao.requeueInterrupted()
         while (true) {
@@ -77,7 +77,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } catch (e: IOException) {
             Log.w(TAG, "Download of ${row.itemId} stopped", e)
             // While the server is away nothing in the queue can work, so wait for it, however long that takes.
-            val serverAnswers = graph.tryOnline { client.serverInfo() }
+            val serverAnswers = graph.connection.attempt { client.serverInfo() }
             if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || !serverAnswers)) {
                 dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, "Waiting for the server")
                 return Outcome.RetryLater
@@ -108,7 +108,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val folder = File(row.folder)
         // Conversion speed is only meaningful in memory, but the queue screen reads it from the row.
         var lastWrite = 0L
-        val item = graph.db.items().get(row.itemId)
+        val item = graph.library.get(row.itemId)
         val name = item?.name.orEmpty()
         val is4K = Format.resolution(item?.sourceWidth, item?.sourceHeight) == "4K"
         val media = Downloader(client, hasSpace = { roomLeft(folder) > keepFree }, maxConversions = if (is4K) 4 else 6).download(row.toRequest(), folder) { p ->

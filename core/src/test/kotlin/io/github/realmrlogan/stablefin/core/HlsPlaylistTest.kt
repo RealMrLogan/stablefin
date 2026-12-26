@@ -32,7 +32,7 @@ class HlsPlaylistTest {
 
     @Test
     fun `local playlist can be read back`() {
-        val text = HlsPlaylist.local(listOf(10.0, 3.25), Downloader::segmentName)
+        val text = HlsPlaylist.local(listOf(10.0, 3.25), PieceFolder::segmentName)
         assertEquals(listOf(10.0, 3.25), HlsPlaylist.segments(text, base).map { it.seconds })
     }
 }

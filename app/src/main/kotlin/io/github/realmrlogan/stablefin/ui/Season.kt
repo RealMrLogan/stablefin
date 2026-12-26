@@ -32,152 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Resolution
-import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
-import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
-import io.github.realmrlogan.stablefin.data.Settings
-import io.github.realmrlogan.stablefin.download.Decoders
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
-import io.github.realmrlogan.stablefin.download.DownloadChoice
-import io.github.realmrlogan.stablefin.download.Limits
-import io.github.realmrlogan.stablefin.download.Volume
-import io.github.realmrlogan.stablefin.download.audioTracks
-import io.github.realmrlogan.stablefin.download.choose
-import io.github.realmrlogan.stablefin.download.defaultAudio
 import io.github.realmrlogan.stablefin.download.limits
-import io.github.realmrlogan.stablefin.download.subtitleIn
-import io.github.realmrlogan.stablefin.download.subtitleTracks
-import io.github.realmrlogan.stablefin.download.thisDevice
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-
-/** What the person has changed. Nulls follow the download rules. */
-data class SeasonEdits(
-    val season: Int? = null,
-    val picked: Set<String> = emptySet(),
-    val megabytesPerHour: Int? = null,
-    val audio: String? = null,
-    val subtitle: String? = null,
-    /** Null fits the resolution to the size. */
-    val keep: Resolution? = null,
-)
-
-data class SeasonState(
-    val show: ItemEntity,
-    val seasons: List<Int>,
-    val season: Int,
-    val episodes: List<ItemEntity>,
-    val marks: Map<String, DownloadMark>,
-    val picked: Set<String>,
-    val megabytesPerHour: Int,
-    val audio: String?,
-    val subtitle: String?,
-    val keep: Resolution?,
-    /** What this device can play of every episode shown. */
-    val limits: Limits,
-    val decoders: Decoders,
-    val volume: Volume?,
-    val keepFreeBytes: Long,
-    val online: Boolean,
-) {
-    fun choice(item: ItemEntity): DownloadChoice {
-        val bytes = (megabytesPerHour * 1e6 * item.runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
-        return item.choose(bytes, keep, item.defaultAudio(audio), item.subtitleIn(subtitle), volume?.isCard ?: false, decoders)
-    }
-
-    val chosen: List<ItemEntity> get() = episodes.filter { it.id in picked && it.runtimeTicks > 0 }
-    val missing: List<ItemEntity> get() = episodes.filter { it.id !in marks }
-    val totalBytes: Long get() = chosen.sumOf { choice(it).expectedBytes(it) }
-    val typical: ItemEntity? get() = (chosen.ifEmpty { missing }.ifEmpty { episodes }).firstOrNull { it.runtimeTicks > 0 }
-    val fits: Boolean get() = (volume?.freeBytes ?: 0) - totalBytes >= keepFreeBytes
-    val audioLanguages: List<String?> get() = listOf<String?>(null) + episodes.flatMap { e -> e.audioTracks.mapNotNull { it.language } }.distinct()
-    val subtitleLanguages: List<String?>
-        get() = listOf<String?>(null) + episodes.flatMap { e -> e.subtitleTracks.mapNotNull { it.language } }.distinct()
-}
-
-class SeasonModel(private val graph: Graph, private val id: String) : ViewModel() {
-    private val edits = MutableStateFlow(
-        graph.settings.settings.value.let { SeasonEdits(audio = it.audioLanguage, subtitle = it.subtitleLanguage, keep = it.keepResolution) },
-    )
-
-    val state: StateFlow<SeasonState?> = combine(
-        graph.db.items().observe(id),
-        graph.db.items().episodes(id),
-        marks(graph),
-        edits,
-        graph.online,
-    ) { show, episodes, marks, edits, online ->
-        show?.let {
-            val rules = graph.settings.settings.value
-            seasonState(it, episodes, marks, edits, rules, graph.volumes.pick(rules.saveToCard), online, DeviceDecoders)
-        }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    init {
-        viewModelScope.launch {
-            graph.tryOnline {
-                graph.library.refreshItem(id)
-                graph.library.refreshEpisodes(id)
-            }
-        }
-    }
-
-    fun change(edit: (SeasonEdits) -> SeasonEdits) = edits.update(edit)
-
-    fun download() {
-        val state = state.value ?: return
-        val picks = state.chosen.map { it to state.choice(it) }
-        change { it.copy(picked = emptySet()) }
-        graph.scope.launch { graph.tryOnline { graph.downloads.enqueue(picks) } }
-    }
-}
-
-internal fun seasonState(
-    show: ItemEntity,
-    all: List<ItemEntity>,
-    marks: List<DownloadMark>,
-    edits: SeasonEdits,
-    rules: Settings,
-    volume: Volume?,
-    online: Boolean,
-    decoders: Decoders,
-): SeasonState {
-    val seasons = all.map { it.season ?: 0 }.distinct().sorted()
-    // Specials are season 0. Start with the first regular season.
-    val season = edits.season ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 1
-    val episodes = all.filter { (it.season ?: 0) == season }
-    val limits = decoders.limits(episodes)
-    return SeasonState(
-        show = show,
-        seasons = seasons,
-        season = season,
-        episodes = episodes,
-        marks = marks.filter { it.seriesId == show.id }.associateBy { it.itemId },
-        picked = edits.picked,
-        megabytesPerHour = edits.megabytesPerHour ?: rules.megabytesPerHour,
-        audio = edits.audio,
-        subtitle = edits.subtitle,
-        keep = limits.keep(edits.keep),
-        limits = limits,
-        decoders = decoders,
-        volume = volume,
-        keepFreeBytes = rules.keepFreeGigabytes * 1_000_000_000L,
-        online = online,
-    )
-}
+import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 
 @Composable
 fun SeasonScreen(model: SeasonModel, onBack: () -> Unit, onPlay: (String) -> Unit) {
@@ -373,9 +234,8 @@ private fun KeepPicker(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdi
     "Resolution",
 )
 
-private fun SeasonState.space(): String? = volume?.let {
-    if (fits) "${Format.size(it.freeBytes)} free on ${if (it.isCard) "microSD" else "$thisDevice storage"}" else "Not enough space"
-}
+private fun SeasonState.space(): String =
+    if (fits) "${Format.size(volume.freeBytes)} free on ${if (volume.isCard) "microSD" else "$thisDevice storage"}" else "Not enough space"
 
 @Composable
 private fun Options(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, onDownload: () -> Unit, modifier: Modifier) {
@@ -397,7 +257,7 @@ private fun Options(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits)
                 Words(if (count == 1) "1 episode" else "$count episodes", Type.Row, Modifier.weight(1f))
                 Words("Up to ${Format.size(state.totalBytes)}", Type.Row)
             }
-            state.space()?.let { Words(it, Type.Body, color = if (state.fits) Tide.Mist else Tide.Flare) }
+            Words(state.space(), Type.Body, color = if (state.fits) Tide.Mist else Tide.Flare)
             ActionButton("Download", onDownload, fill, Emphasis.Main, Icons.Download, state.canDownload, Tide.MainActionHeight)
         }
     }
