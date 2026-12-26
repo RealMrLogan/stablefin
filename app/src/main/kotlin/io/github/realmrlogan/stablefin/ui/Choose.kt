@@ -39,10 +39,13 @@ import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.Track
+import io.github.realmrlogan.stablefin.download.Decoders
+import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.subtitleTracks
+import io.github.realmrlogan.stablefin.download.unplayablePart
 import io.github.realmrlogan.stablefin.download.usualChoice
 import java.io.IOException
 import kotlin.math.exp
@@ -67,14 +70,18 @@ data class ChooseState(
     val volumes: List<Volume>,
     val volume: Volume?,
     val keepFreeBytes: Long,
+    /** What this tablet cannot play in the original file, if anything. */
+    val unplayable: String? = null,
     val error: String? = null,
 ) {
     val spec: TranscodeSpec?
         get() = when (by) {
             ChooseBy.Size -> Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth)
             ChooseBy.Quality -> presets[preset]
-            ChooseBy.Original -> null
+            // Without a running time the server cannot convert it either.
+            ChooseBy.Original -> if (unplayable != null && item.runtimeTicks > 0) best else null
         }
+    private val best: TranscodeSpec get() = Quality.forTargetSize(range.last, item.runtimeTicks, item.sourceWidth)
     val choice: DownloadChoice get() = DownloadChoice(spec, audio, subtitle, volume?.isCard ?: false)
     val expectedBytes: Long get() = choice.expectedBytes(item)
     val freeAfter: Long get() = (volume?.freeBytes ?: 0) - expectedBytes
@@ -88,7 +95,7 @@ internal fun sizeStep(bytes: Long): Long = when {
     else -> 10_000_000
 }
 
-internal fun chooseState(item: ItemEntity, rules: Settings, volumes: List<Volume>): ChooseState {
+internal fun chooseState(item: ItemEntity, rules: Settings, volumes: List<Volume>, decoders: Decoders): ChooseState {
     val usual = rules.usualChoice(item)
     val range = Quality.sizeRange(item.runtimeTicks, item.sourceBytes)
     val presets = Quality.presets
@@ -107,6 +114,7 @@ internal fun chooseState(item: ItemEntity, rules: Settings, volumes: List<Volume
         volumes = volumes,
         volume = volumes.firstOrNull { it.isCard == usual.onCard } ?: volumes.firstOrNull(),
         keepFreeBytes = rules.keepFreeGigabytes * 1_000_000_000L,
+        unplayable = item.unplayablePart(decoders, rules.audioLanguage),
     )
 }
 
@@ -117,9 +125,10 @@ class ChooseModel(private val graph: Graph, id: String) : ViewModel() {
     init {
         viewModelScope.launch {
             val saved = graph.db.items().get(id)
-            if (saved?.sourceBytes == null) graph.tryOnline { graph.library.refreshItem(id) }
+            // Items saved by an older version have no bit depth yet.
+            if (saved?.sourceBytes == null || saved.sourceBitDepth == null) graph.tryOnline { graph.library.refreshItem(id) }
             val item = graph.db.items().observe(id).first { it != null }!!
-            _state.value = chooseState(item, graph.settings.settings.value, graph.volumes.all())
+            _state.value = chooseState(item, graph.settings.settings.value, graph.volumes.all(), DeviceDecoders)
         }
     }
 
@@ -189,7 +198,7 @@ fun ChooseContent(
                     when (state.by) {
                         ChooseBy.Size -> BySize(state, onChange)
                         ChooseBy.Quality -> ByQuality(state, onChange)
-                        ChooseBy.Original -> OriginalFile(state.item)
+                        ChooseBy.Original -> OriginalFile(state)
                     }
                 }
                 Tracks(state, onChange)
@@ -299,15 +308,21 @@ private fun ByQuality(state: ChooseState, onChange: ((ChooseState) -> ChooseStat
 }
 
 @Composable
-private fun OriginalFile(item: ItemEntity) {
-    val size = Format.size(item.sourceBytes ?: 0)
+private fun OriginalFile(state: ChooseState) {
+    val size = Format.size(state.expectedBytes)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Words(size.substringBefore(' '), Type.Size, Modifier.alignByBaseline())
             Words(size.substringAfter(' '), Type.Panel, Modifier.alignByBaseline())
         }
+        val spec = state.spec
+        if (spec != null) {
+            Words("This tablet cannot play ${state.unplayable}, so your server converts it first.", Type.Lead)
+            Words("You get the best quality it can make, up to ${spec.resolution.label}. The size is an upper limit.", Type.Body, color = Tide.Mist)
+            return@Column
+        }
         Words("An exact copy of the file on the server, with every audio and subtitle track.", Type.Lead)
-        Words("There is nothing to convert, so only your network limits the speed. Some formats may not play on this tablet.", Type.Body, color = Tide.Mist)
+        Words("There is nothing to convert, so only your network limits the speed.${state.unplayable?.let { " This tablet cannot play $it." }.orEmpty()}", Type.Body, color = Tide.Mist)
     }
 }
 
@@ -315,7 +330,7 @@ private fun OriginalFile(item: ItemEntity) {
 private fun Tracks(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit) {
     val item = state.item
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (state.by != ChooseBy.Original) {
+        if (state.spec != null) {
             if (item.audioTracks.isNotEmpty()) {
                 Picker(item.audioTracks, state.audio, { it?.label ?: "Default" }, { t -> onChange { it.copy(audio = t) } }, Modifier.weight(1f), "Audio track")
             }

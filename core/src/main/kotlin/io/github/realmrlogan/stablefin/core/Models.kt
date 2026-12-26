@@ -62,6 +62,8 @@ data class MediaStream(
     val width: Int? = null,
     val height: Int? = null,
     val channels: Int? = null,
+    val bitDepth: Int? = null,
+    val videoRangeType: String? = null,
 )
 
 @Serializable

@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -41,6 +42,8 @@ data class ItemEntity(
     val sourceWidth: Int? = null,
     val sourceHeight: Int? = null,
     val sourceCodec: String? = null,
+    val sourceBitDepth: Int? = null,
+    val sourceRange: String? = null,
     val container: String? = null,
     val tracks: List<Track> = emptyList(),
     // Watch state.
@@ -243,7 +246,7 @@ interface DownloadDao {
     suspend fun moveToFront(id: String) = setPosition(id, firstPosition() - 1)
 }
 
-@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 1)
+@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {
     abstract fun items(): ItemDao

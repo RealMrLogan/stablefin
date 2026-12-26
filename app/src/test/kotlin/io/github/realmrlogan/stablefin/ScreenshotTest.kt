@@ -104,10 +104,14 @@ class ScreenshotTest {
         DetailContent(DetailState(charade, null, Settings().usualChoice(charade), true), {}, {}, {}, {}, {})
     }
 
-    @Test fun chooseSize() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes), {}, {}, {}, {}) }
+    @Test fun chooseSize() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet), {}, {}, {}, {}) }
 
     @Test fun chooseQuality() = shoot("DownloadQuality") {
-        ChooseContent(chooseState(charade, Settings(), volumes).copy(by = ChooseBy.Quality), {}, {}, {}, {})
+        ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet).copy(by = ChooseBy.Quality), {}, {}, {}, {})
+    }
+
+    @Test fun chooseConvertedOriginal() = shoot("DownloadConvertedOriginal") {
+        ChooseContent(chooseState(charade.copy(sourceCodec = "vc1"), Settings(), volumes, SimpleTablet).copy(by = ChooseBy.Original), {}, {}, {}, {})
     }
 
     @Test fun season() = shoot("Season") {

@@ -9,6 +9,8 @@ Fire HD 10 (2023) and runs on Android 8 and newer.
 
 - Downloads by size or by quality. Pick a size and the app works out the best resolution for it, or pick a
   resolution and see how large the file can get. The original file is also available.
+- Always saves something the tablet can play. Converted downloads are H.264 with AAC stereo sound. If the tablet has
+  no decoder for an original file, the app says so and has the server convert it at the best quality instead.
 - Downloads whole seasons with one size per episode, and shows the total before you start.
 - Carries on after a lost connection, a server restart or a killed app. Finished parts are never fetched again.
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
@@ -60,3 +62,8 @@ For a signed release build, create `keystore.properties` with `storeFile`, `stor
 - `app`: the Android app. Room database, WorkManager queue, Compose screens, Media3 playback.
 
 The Barlow typeface is used under the SIL Open Font License, see `third_party/Barlow-OFL.txt`.
+
+## License
+
+Stablefin is free software under the [GNU General Public License, version 3](LICENSE). If you publish an app based on
+it, you have to share your source code under the same terms.

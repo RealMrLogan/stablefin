@@ -33,7 +33,7 @@ class StateTest {
 
     @Test
     fun `starts from the download rules`() {
-        val state = chooseState(movie, Settings(megabytesPerHour = 1000, audioLanguage = "spa", subtitleLanguage = "eng"), listOf(tablet))
+        val state = chooseState(movie, Settings(megabytesPerHour = 1000, audioLanguage = "spa", subtitleLanguage = "eng"), listOf(tablet), SimpleTablet)
         assertEquals(2e9, state.expectedBytes.toDouble(), 1e7)
         assertEquals(2, state.audio?.index)
         assertEquals(3, state.subtitle?.index)
@@ -43,7 +43,7 @@ class StateTest {
 
     @Test
     fun `refuses a download that would eat the reserve`() {
-        val state = chooseState(movie, Settings(), listOf(tablet)).copy(by = ChooseBy.Original)
+        val state = chooseState(movie, Settings(), listOf(tablet), SimpleTablet).copy(by = ChooseBy.Original)
         assertNull(state.spec)
         assertFalse(state.fits)
     }
@@ -51,7 +51,7 @@ class StateTest {
     @Test
     fun `presets never exceed the source`() {
         val small = movie.copy(sourceBytes = 1_000_000_000)
-        val state = chooseState(small, Settings(), listOf(tablet))
+        val state = chooseState(small, Settings(), listOf(tablet), SimpleTablet)
         assertTrue(state.presets.all { it.estimatedBytes(small.runtimeTicks) <= 1_000_000_000 })
     }
 

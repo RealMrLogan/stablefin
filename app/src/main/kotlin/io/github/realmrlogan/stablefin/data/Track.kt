@@ -13,6 +13,7 @@ data class Track(
     val label: String,
     val language: String? = null,
     val isDefault: Boolean = false,
+    val codec: String? = null,
 )
 
 class Converters {

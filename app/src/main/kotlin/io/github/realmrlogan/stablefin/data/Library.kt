@@ -133,6 +133,8 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
         sourceWidth = video?.width ?: old?.sourceWidth,
         sourceHeight = video?.height ?: old?.sourceHeight,
         sourceCodec = video?.codec ?: old?.sourceCodec,
+        sourceBitDepth = video?.bitDepth ?: old?.sourceBitDepth,
+        sourceRange = video?.videoRangeType ?: old?.sourceRange,
         container = source?.container ?: old?.container,
         tracks = source?.mediaStreams?.mapNotNull { stream ->
             val kind = when {
@@ -147,6 +149,7 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
                 label = stream.displayTitle ?: stream.language ?: "Track ${stream.index}",
                 language = stream.language,
                 isDefault = stream.index == source.defaultAudioStreamIndex,
+                codec = stream.codec,
             )
         } ?: old?.tracks.orEmpty(),
         positionTicks = if (keepLocal) old.positionTicks else userData?.playbackPositionTicks ?: 0,
