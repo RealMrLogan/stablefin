@@ -313,19 +313,17 @@ private fun StandardPlayer(player: Player, state: PlayerState, onBack: () -> Uni
 }
 
 @Composable
-private fun StablefinPlayer(player: ExoPlayer, state: PlayerState, onBack: () -> Unit) {
-    var controls by remember { mutableStateOf(true) }
-    var locked by remember { mutableStateOf(false) }
-    var touches by remember { mutableIntStateOf(0) }
-
-    BackHandler(enabled = locked) { controls = true }
-    LaunchedEffect(controls, state.playing, touches) {
-        if (controls && state.playing) {
-            delay(4_000)
-            controls = false
-        }
+private fun StablefinPlayer(player: Player, state: PlayerState, onBack: () -> Unit) {
+    val actions = remember(player, onBack) {
+        PlayerActions(
+            back = onBack,
+            toggle = { if (player.isPlaying) player.pause() else player.play() },
+            rewind = player::seekBack,
+            forward = player::seekForward,
+            seek = player::seekTo,
+            speed = player::setPlaybackSpeed,
+        )
     }
-
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { context ->
@@ -338,43 +336,50 @@ private fun StablefinPlayer(player: ExoPlayer, state: PlayerState, onBack: () ->
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            Modifier.fillMaxSize().clickable(
-                remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = "Show or hide the controls",
-            ) { controls = !controls },
-        )
+        TouchLayer(state, player::getCurrentPosition, actions)
+    }
+}
+
+/** Shows the controls on a tap, hides them during playback, and ignores everything but Unlock while locked. */
+@Composable
+fun TouchLayer(state: PlayerState, positionMs: () -> Long, actions: PlayerActions) {
+    var controls by remember { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+
+    BackHandler(enabled = locked) { controls = true }
+    LaunchedEffect(controls, locked, state.playing, touches) {
+        if (controls && state.playing) {
+            delay(HIDE_AFTER_MS)
+            controls = false
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().clickable(
+            remember { MutableInteractionSource() },
+            indication = null,
+            onClickLabel = "Show or hide the controls",
+        ) { controls = !controls },
+    ) {
         when {
             locked -> if (controls) {
                 ActionButton("Unlock", { locked = false }, Modifier.align(Alignment.BottomEnd).padding(28.dp))
             }
             controls || state.error != null -> {
-                var position by remember { mutableLongStateOf(player.currentPosition) }
-                LaunchedEffect(player) {
+                var position by remember { mutableLongStateOf(positionMs()) }
+                LaunchedEffect(positionMs) {
                     while (true) {
-                        position = player.currentPosition
+                        position = positionMs()
                         delay(500)
                     }
                 }
-                PlayerControls(
-                    state,
-                    position,
-                    PlayerActions(
-                        back = onBack,
-                        toggle = { if (player.isPlaying) player.pause() else player.play() },
-                        rewind = player::seekBack,
-                        forward = player::seekForward,
-                        seek = player::seekTo,
-                        speed = player::setPlaybackSpeed,
-                        lock = { locked = true },
-                        touched = { touches++ },
-                    ),
-                )
+                PlayerControls(state, position, actions.copy(lock = { locked = true }, touched = { touches++ }))
             }
         }
     }
 }
+
+private const val HIDE_AFTER_MS = 4_000L
 
 data class PlayerActions(
     val back: () -> Unit = {},

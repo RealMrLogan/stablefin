@@ -76,20 +76,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } catch (e: IOException) {
             Log.w(TAG, "Download of ${row.itemId} stopped", e)
             // While the server is away nothing in the queue can work, so wait for it, however long that takes.
-            if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || !isReachable(client))) {
+            val serverAnswers = graph.tryOnline { client.serverInfo() }
+            if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || !serverAnswers)) {
                 dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, "Waiting for the server")
                 return Outcome.RetryLater
             }
             dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e))
             return Outcome.Continue
         }
-    }
-
-    private suspend fun isReachable(client: JellyfinClient): Boolean = try {
-        client.serverInfo()
-        true
-    } catch (_: IOException) {
-        false
     }
 
     /** Runs [block] until it finishes, or cancels it as soon as the person pauses or removes the download. */
