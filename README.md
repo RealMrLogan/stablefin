@@ -1,6 +1,6 @@
 # Stablefin
 
-A Jellyfin client for Android tablets that puts downloads and offline playback first. It is built for the
+A Jellyfin client for Android tablets and phones that puts downloads and offline playback first. It is built for the
 Fire HD 10 (2023) and runs on Android 8 and newer.
 
 **Early version.** It has been tested on an emulator with Android 11, not yet on a real Fire tablet.
@@ -9,7 +9,10 @@ Fire HD 10 (2023) and runs on Android 8 and newer.
 
 - Downloads by size or by quality. Pick a size and the app works out the best resolution for it, or pick a
   resolution and see how large the file can get. The original file is also available.
-- Always saves something the tablet can play. Converted downloads are H.264 with AAC stereo sound. If the tablet has
+- Can keep 1080p, 720p or 480p at a small size, and says when that will cost picture quality.
+- Can ask for HEVC where the device plays it. It looks better at small sizes, but the server takes longer to make it
+  unless its graphics hardware helps. It also works on servers where HEVC encoding is off (tested with 12.4).
+- Always saves something the device can play. Converted downloads are H.264 or HEVC, with AAC stereo sound. If the tablet has
   no decoder for an original file, the app says so and has the server convert it at the best quality instead.
 - Downloads whole seasons with one size per episode, and shows the total before you start.
 - Carries on after a lost connection, a server restart or a killed app. Finished parts are never fetched again.
@@ -34,6 +37,11 @@ download starts over, because the two halves would not match.
 
 Jellyfin treats the chosen bitrate as an upper limit. Quiet videos often end up much smaller than the size you
 picked, and the app says "up to" for that reason.
+
+Jellyfin also lowers the resolution by itself at low bitrates, to 720p for anything below about 6 Mbps. There is no
+setting for that, but its limit depends on the largest frame rate the app allows. Stablefin allows one frame per second and then
+asks for the real frame rate, which gives the full rate at the resolution you chose. If a server ignores that, the
+finished download shows the resolution it really has.
 
 ## Privacy
 

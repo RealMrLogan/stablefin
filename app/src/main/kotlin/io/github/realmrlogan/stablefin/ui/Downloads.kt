@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -362,12 +363,13 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
                         Words(group.quality, Type.Body, Modifier.weight(0.9f), maxLines = 1)
                         Words(group.place, Type.Body, Modifier.weight(0.8f), maxLines = 1)
                     }
-                    Words(Format.size(group.bytes), Type.Strong)
+                    // As wide in every row, so that the columns line up.
+                    Box(Modifier.widthIn(min = 72.dp), contentAlignment = Alignment.CenterEnd) { Words(Format.size(group.bytes), Type.Strong, maxLines = 1) }
                 }
                 Rule()
             }
         }
-        if (groups.isEmpty() || (window.isPhone && picked.isEmpty())) return@Column
+        if (groups.isEmpty() || ((window.isPhone || window.isShort) && picked.isEmpty())) return@Column
         val bytes = state.finished.filter { it.item.id in picked }.sumOf { it.download.bytes }
         val pickWatched = { picked = groups.filter { it.isWatched }.flatMap { it.ids }.toSet() }
         val remove = {
@@ -382,7 +384,7 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
             ) {
                 IconAction(Icons.Close, "Clear the selection", { picked = emptySet() })
                 ActionButton("Watched", pickWatched, emphasis = Emphasis.Outline)
-                ActionButton("Free ${Format.size(bytes)}", remove, Modifier.weight(1f), Emphasis.Main, Icons.Trash)
+                ActionButton("Remove ${Format.size(bytes)}", remove, Modifier.weight(1f), Emphasis.Main, Icons.Trash)
             }
             return@Column
         }

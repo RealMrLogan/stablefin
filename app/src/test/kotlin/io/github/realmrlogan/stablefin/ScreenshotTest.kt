@@ -182,7 +182,7 @@ class PhoneScreenshotTest : Screens("Phone") {
         storage()
         rule.onNodeWithText("Search").assertIsDisplayed()
         rule.onNodeWithText("Nosferatu").performClick()
-        rule.onNodeWithText("Free 1.6 GB").assertIsDisplayed()
+        rule.onNodeWithText("Remove 1.6 GB").assertIsDisplayed()
         rule.onNodeWithText("Search").assertDoesNotExist()
         rule.onNodeWithContentDescription("Clear the selection").performClick()
         rule.onNodeWithText("Search").assertIsDisplayed()

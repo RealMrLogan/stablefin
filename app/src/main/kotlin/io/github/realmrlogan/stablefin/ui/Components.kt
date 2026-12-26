@@ -91,7 +91,7 @@ fun ActionButton(
     enabled: Boolean = true,
     height: Dp = Tide.ControlHeight,
 ) {
-    val fill = if (enabled) emphasis.fill else Tide.Hull
+    val fill = if (enabled) emphasis.fill else Tide.Deck
     val ink = if (enabled) emphasis.ink else Tide.Mist
     Row(
         modifier
