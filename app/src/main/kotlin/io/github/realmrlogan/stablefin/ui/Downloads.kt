@@ -103,9 +103,14 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
         }
         return
     }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    val ask = { id: String -> asking = id }
+    state.queue.firstOrNull { it.download.itemId == asking }?.let { row ->
+        ConfirmCancel(Format.title(row.item), row.download.bytes, { actions.remove(listOf(row.download.itemId)) }, { asking = null })
+    }
     val running = state.queue.firstOrNull { it.download.state == DownloadState.Running }
     LazyColumn(contentPadding = PaddingValues(start = margin, end = margin, bottom = 24.dp)) {
-        if (running != null) item(key = "running") { Running(running, state.showTags, actions) }
+        if (running != null) item(key = "running") { Running(running, state.showTags, actions, ask) }
         items(state.queue.filter { it !== running }, key = { it.download.itemId }) { row ->
             val isNext = row === state.queue.firstOrNull { it.download.state == DownloadState.Queued }
             val turn = when {
@@ -114,7 +119,7 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
                 running == null && state.rules.wifiOnly && !state.onWifi -> "Waiting for Wi-Fi"
                 else -> "Next in queue"
             }
-            QueueRow(row, turn, isNext, state.showTags, actions)
+            QueueRow(row, turn, isNext, state.showTags, actions, ask)
             Rule()
         }
         item(key = "rules") {
@@ -145,7 +150,7 @@ private fun RowArt(row: DownloadWithItem, tags: Map<String, String?>, modifier: 
 }
 
 @Composable
-private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: QueueActions) {
+private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: QueueActions, onCancel: (String) -> Unit) {
     val download = row.download
     val title = Format.title(row.item)
     val phone = currentWindow().isPhone
@@ -165,7 +170,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                         Words(about, Type.Label, color = Tide.Mist, maxLines = 2)
                     }
                     IconAction(Icons.Pause, "Pause $title", { actions.pause(download.itemId) })
-                    IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
+                    IconAction(Icons.Close, "Cancel $title", { onCancel(download.itemId) })
                 }
                 ProgressBar(download.fraction, height = 12.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -187,7 +192,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                         Words(about, Type.Body, color = Tide.Mist, maxLines = 1)
                     }
                     IconAction(Icons.Pause, "Pause $title", { actions.pause(download.itemId) })
-                    IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
+                    IconAction(Icons.Close, "Cancel $title", { onCancel(download.itemId) })
                 }
                 ProgressBar(download.fraction, height = 12.dp)
                 Row {
@@ -207,7 +212,7 @@ private fun pace(row: DownloadWithItem): String {
 }
 
 @Composable
-private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags: Map<String, String?>, actions: QueueActions) {
+private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags: Map<String, String?>, actions: QueueActions, onCancel: (String) -> Unit) {
     val download = row.download
     val title = Format.title(row.item)
     val size = "${Format.expected(download)}${if (download.kind == DownloadKind.Converted) " at ${download.qualityLabel}" else ""}"
@@ -239,7 +244,7 @@ private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags:
             }
             else -> if (!isNext) IconAction(Icons.Up, "Download $title next", { actions.first(download.itemId) })
         }
-        IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
+        IconAction(Icons.Close, "Cancel $title", { onCancel(download.itemId) })
     }
 }
 
@@ -281,6 +286,7 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
         grouped(state.finished).let { all -> if (largestFirst) all.sortedByDescending { it.bytes } else all.sortedBy { it.title.lowercase(Locale.ROOT) } }
     }
     var picked by remember { mutableStateOf(emptySet<String>()) }
+    var asking by remember { mutableStateOf(false) }
     val window = currentWindow()
     val margin = window.margin
     // On a phone the buttons for the selection take the place of the navigation. Back clears the selection.
@@ -328,9 +334,20 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
         if (groups.isEmpty() || ((window.isPhone || window.isShort) && picked.isEmpty())) return@Column
         val bytes = state.finished.filter { it.item.id in picked }.sumOf { it.download.bytes }
         val pickWatched = { picked = groups.filter { it.isWatched }.flatMap { it.ids }.toSet() }
-        val remove = {
-            actions.remove(picked.toList())
-            picked = emptySet()
+        val remove = { asking = true }
+        if (asking && picked.isNotEmpty()) {
+            val names = groups.filter { group -> group.ids.all { it in picked } }.map { it.title }
+            val what = if (names.size == 1) names.single() else "${names.size} titles"
+            Confirm(
+                if (names.size == 1) "Remove this download?" else "Remove these downloads?",
+                "$what (${Format.size(bytes)}) will be deleted from this $thisDevice.",
+                "Remove",
+                onConfirm = {
+                    actions.remove(picked.toList())
+                    picked = emptySet()
+                },
+                onDismiss = { asking = false },
+            )
         }
         if (window.isPhone) {
             Row(

@@ -44,6 +44,8 @@ data class ChooseState(
     val volume: Volume,
     val keepFreeBytes: Long,
     val decoders: Decoders,
+    /** Whether a finished download has to make way for this one. */
+    val replaces: Boolean = false,
 ) {
     val limits: Limits get() = decoders.limits(item)
 
@@ -117,7 +119,7 @@ class ChooseModel(
             if (saved?.sourceBytes == null || saved.sourceFrameRate == null) connection.attempt { library.refreshItem(id) }
             val item = library.observe(id).first { it != null }!!
             val rules = settings.settings.value
-            _state.value = chooseState(item, rules, volumes.pick(rules.saveToCard), DeviceDecoders)
+            _state.value = chooseState(item, rules, volumes.pick(rules.saveToCard), DeviceDecoders).copy(replaces = downloads.finished(id) != null)
         }
     }
 

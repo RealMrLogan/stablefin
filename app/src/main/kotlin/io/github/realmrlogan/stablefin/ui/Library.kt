@@ -23,7 +23,10 @@ fun LibraryScreen(model: LibraryModel, onOpen: (PosterCell) -> Unit) {
     LaunchedEffect(Unit) { model.refresh() }
     state?.let { current ->
         LibraryContent(current, model::change, model::downloadSelected) { cell ->
-            if (current.filter.selected != null) model.toggle(cell.id) else onOpen(cell)
+            when {
+                current.filter.selected == null -> onOpen(cell)
+                cell.selected != null -> model.toggle(cell.id)
+            }
         }
     }
 }

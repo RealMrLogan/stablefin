@@ -15,6 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +31,7 @@ import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.subtitleTracks
 import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 import java.util.Locale
 
 @Composable
@@ -47,7 +51,17 @@ fun DetailContent(
 ) {
     val item = state.item
     val window = currentWindow()
-    val actions = DetailActions(onDownload, onPlay, onRemove, onResume)
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val actions = DetailActions(onDownload, onPlay, { asking = true }, onResume)
+    val download = state.download
+    if (asking && download != null) {
+        val dismiss = { asking = false }
+        if (download.state == DownloadState.Done) {
+            Confirm("Remove this download?", "${item.name} (${Format.size(download.bytes)}) will be deleted from this $thisDevice.", "Remove", onRemove, dismiss)
+        } else {
+            ConfirmCancel(item.name, download.bytes, onRemove, dismiss)
+        }
+    }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(window.margin, window.top),
         verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 16.dp else 20.dp),

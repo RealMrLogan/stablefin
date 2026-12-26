@@ -73,6 +73,7 @@ class LibraryModel(
     }
 }
 
+/** Movies with a download cannot be selected, because downloading again would delete the copy. */
 internal fun libraryCells(all: List<Poster>, marks: List<DownloadMark>, filter: LibraryFilter): List<PosterCell> {
     val byId = marks.associateBy { it.itemId }
     val byShow = marks.filter { it.seriesId != null }.groupBy { it.seriesId }
@@ -80,7 +81,7 @@ internal fun libraryCells(all: List<Poster>, marks: List<DownloadMark>, filter: 
         .filter { !filter.unwatched || !it.played }
         .filter { !filter.notOnTablet || (it.id !in byId && it.id !in byShow) }
         .let { items -> if (filter.byYear) items.sortedByDescending { it.year ?: 0 } else items }
-        .map { it.toCell(byId[it.id], byShow[it.id], filter.selected?.contains(it.id)) }
+        .map { it.toCell(byId[it.id], byShow[it.id], filter.selected?.contains(it.id)?.takeIf { _ -> it.id !in byId }) }
         .toList()
 }
 

@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,6 +31,7 @@ import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.subtitleTracks
 import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlinx.coroutines.flow.first
@@ -40,6 +44,17 @@ fun ChooseScreen(model: ChooseModel, onClose: () -> Unit) {
 
 @Composable
 fun ChooseContent(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit, onDownload: () -> Unit, onClose: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) {
+        Confirm(
+            "Replace this download?",
+            "The copy of ${state.item.name} on this $thisDevice will be deleted before the new download starts.",
+            "Replace",
+            onDownload,
+            { asking = false },
+        )
+    }
+    val start = if (state.replaces) ({ asking = true }) else onDownload
     val window = currentWindow()
     if (window.isWide) {
         Row(Modifier.fillMaxSize()) {
@@ -52,7 +67,7 @@ fun ChooseContent(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -
                 Top(state.item, onClose)
                 FileSize(state, onChange)
                 Fields(state, onChange)
-                Footer(state, onDownload)
+                Footer(state, start)
             }
         }
         return
@@ -60,7 +75,7 @@ fun ChooseContent(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -
     WithFooter(
         Modifier.statusBarsPadding().padding(window.margin, window.top),
         spacing = 20.dp,
-        footer = { Footer(state, onDownload, Modifier.background(Tide.Hull).navigationBarsPadding().padding(window.margin, 14.dp)) },
+        footer = { Footer(state, start, Modifier.background(Tide.Hull).navigationBarsPadding().padding(window.margin, 14.dp)) },
     ) {
         Top(state.item, onClose)
         FileSize(state, onChange)
