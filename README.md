@@ -3,7 +3,16 @@
 A Jellyfin client for Android tablets and phones that puts downloads and offline playback first. It is built for the
 Fire HD 10 (2023) and runs on Android 8 and newer.
 
-**Early version.** It has been tested on an emulator with Android 11, not yet on a real Fire tablet.
+**Early version.** The checks for each release run on an emulator with Android 11, not on a real Fire tablet.
+
+## Install
+
+1. On the tablet or phone, download the APK file from the
+   [latest release](https://github.com/RealMrLogan/stablefin/releases/latest).
+2. Open the file. If Android asks, allow your browser to install apps.
+3. Enter the address of your Jellyfin server and sign in.
+
+To update, install the newer APK file over the old one. Your downloads and settings stay.
 
 ## What it does
 
@@ -81,6 +90,8 @@ For a signed release build, create `keystore.properties` with `storeFile`, `stor
 The Barlow typeface is used under the SIL Open Font License, see `third_party/Barlow-OFL.txt`.
 
 ## License
+
+Stablefin is an independent project and is not affiliated with Jellyfin.
 
 Stablefin is free software under the [GNU General Public License, version 3](LICENSE). If you publish an app based on
 it, you have to share your source code under the same terms.
