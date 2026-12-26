@@ -200,8 +200,8 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.d
 fun CheckSquare(checked: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(6.dp)
     Box(
-        modifier.size(26.dp).clip(shape).background(if (checked) Tide.Buoy else Color.Transparent)
-            .border(2.dp, if (checked) Tide.Buoy else Tide.Rope, shape),
+        modifier.size(26.dp).clip(shape).background(if (checked) Tide.Buoy else Tide.Deep)
+            .border(2.dp, if (checked) Tide.Buoy else Tide.Foam, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (checked) Icon(Icons.Check, null, Modifier.size(20.dp), tint = Tide.OnBuoy)

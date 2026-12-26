@@ -83,6 +83,8 @@ class PlayableTest {
         assertNull("and one step up is the original again", converted.copy(bytes = converted.larger).choice.spec)
         assertNotNull("a chosen resolution needs a conversion", state.copy(keep = Resolution.P720).choice.spec)
 
+        val hevc = audio("eng" to "dts").copy(sourceCodec = "hevc", sourceBytes = 2_000_000_000)
+        assertEquals("H.264 needs more room than HEVC", 4_000_000_000, chooseState(hevc, Settings(), null, SimpleTablet).range.last)
         val dts = chooseState(audio("eng" to "dts"), Settings(), null, SimpleTablet).copy(bytes = 20_000_000_000)
         assertNotNull(dts.choice.spec)
         assertEquals("the size reaches the best the server can make", 9e9, dts.expectedBytes.toDouble(), 1e8)

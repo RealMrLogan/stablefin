@@ -45,6 +45,12 @@ fun ItemEntity.canCopy(decoders: Decoders, keep: Resolution?, audio: Track?, sub
     keep == null && subtitle == null && audio == defaultAudio(null) &&
         sourceBytes != null && sourceCodec != null && unplayablePart(decoders, null) == null
 
+/** Newer formats need less room, so an H.264 copy of the same quality comes out larger than the source. */
+val ItemEntity.conversionSizes: LongRange
+    get() = Quality.sizeRange(runtimeTicks, sourceBytes?.let { if (sourceCodec in COMPACT_CODECS) it * 2 else it })
+
+private val COMPACT_CODECS = setOf("hevc", "av1", "vp9")
+
 /** The download that comes closest to [bytes]: a conversion, or the original where it fits and plays here. */
 fun ItemEntity.choose(
     bytes: Long,
@@ -58,7 +64,7 @@ fun ItemEntity.choose(
     // Without a running time the server cannot convert.
     if (runtimeTicks <= 0) return original
     if (bytes >= (sourceBytes ?: Long.MAX_VALUE) && canCopy(decoders, keep, audio, subtitle)) return original
-    val size = bytes.coerceIn(Quality.sizeRange(runtimeTicks, sourceBytes))
+    val size = bytes.coerceIn(conversionSizes)
     return original.copy(spec = Quality.forTargetSize(size, runtimeTicks, decoders.limits(this).largest, keep))
 }
 

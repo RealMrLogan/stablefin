@@ -167,11 +167,11 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
         item(key = "rules") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 val rules = state.rules
-                Words(
-                    listOfNotNull("Wi-Fi only".takeIf { rules.wifiOnly && state.hasMobileData }, "Only while charging".takeIf { rules.onlyWhileCharging }).joinToString(", "),
-                    Type.Body,
-                    color = Tide.Mist,
+                val conditions = listOfNotNull(
+                    "Wi-Fi only".takeIf { rules.wifiOnly && state.hasMobileData },
+                    "Only while charging".takeIf { rules.onlyWhileCharging },
                 )
+                if (conditions.isNotEmpty()) Words(conditions.joinToString(", "), Type.Body, color = Tide.Mist)
                 Box(Modifier.heightIn(min = 48.dp).clickable(onClick = actions.rules), contentAlignment = Alignment.Center) {
                     Words("Download settings", Type.Strong.copy(textDecoration = TextDecoration.Underline))
                 }

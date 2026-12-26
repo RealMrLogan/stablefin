@@ -39,6 +39,7 @@ import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.canCopy
 import io.github.realmrlogan.stablefin.download.choose
+import io.github.realmrlogan.stablefin.download.conversionSizes
 import io.github.realmrlogan.stablefin.download.defaultAudio
 import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.subtitleIn
@@ -67,15 +68,13 @@ data class ChooseState(
 ) {
     val limits: Limits get() = decoders.limits(item)
 
-    private val conversions: LongRange get() = Quality.sizeRange(item.runtimeTicks, item.sourceBytes)
+    private val original: Long? get() = item.sourceBytes?.takeIf { item.canCopy(decoders, keep, audio, subtitle) }
 
-    /** The slider ends at the original file where that can be used as it is. */
-    val range: LongRange
-        get() = if (item.canCopy(decoders, keep, audio, subtitle)) {
-            conversions.first..maxOf(conversions.last, item.sourceBytes ?: 0)
-        } else {
-            conversions
-        }
+    /** Nothing larger than the original makes sense where that can be used as it is. */
+    private val conversions: LongRange get() = item.conversionSizes.let { it.first..minOf(it.last, original ?: it.last) }
+
+    /** The slider ends at the original file, or else at the best conversion. */
+    val range: LongRange get() = conversions.first..(original ?: conversions.last)
 
     /** Nothing lies between the largest conversion and the original. */
     val size: Long get() = if (bytes > conversions.last) range.last else bytes.coerceIn(range)

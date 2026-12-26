@@ -7,13 +7,10 @@ Fire HD 10 (2023) and runs on Android 8 and newer.
 
 ## What it does
 
-- Downloads by size or by quality. Pick a size and the app works out the best resolution for it, or pick a
-  resolution and see how large the file can get. The original file is also available.
-- Can keep 1080p, 720p or 480p at a small size, and says when that will cost picture quality.
-- Can ask for HEVC where the device plays it. It looks better at small sizes, but the server takes longer to make it
-  unless its graphics hardware helps. It also works on servers where HEVC encoding is off (tested with 12.4).
-- Always saves something the device can play. Converted downloads are H.264 or HEVC, with AAC stereo sound. If the tablet has
-  no decoder for an original file, the app says so and has the server convert it at the best quality instead.
+- Downloads at the size you choose with a slider. The app works out the best resolution for it, or keeps the one you
+  choose and says when that costs picture quality. The end of the slider is the original file, if the device plays it.
+- Always saves something the device can play. The app checks the format, resolution and frame rate against the
+  decoders of the device, and offers nothing beyond them. Converted downloads are H.264 with AAC stereo sound.
 - Downloads whole seasons with one size per episode, and shows the total before you start.
 - Carries on after a lost connection, a server restart or a killed app. Finished parts are never fetched again.
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
@@ -31,6 +28,13 @@ Jellyfin does not keep small copies of your videos, so it has to convert them wh
 cannot be resumed, because the server does not know its size or its bytes in advance. Stablefin asks for the same
 conversion as HLS instead: a fixed list of short pieces, about 10 seconds each. Every finished piece stays on the
 tablet, and the server can start converting again from any piece. After an interruption at most one piece is fetched again.
+
+One conversion does not always use the whole processor of the server, so the app starts a second and a third one for
+other parts of the video. It keeps each only if the download gets clearly faster, which leaves a busy server alone.
+Transcode throttling on the server can stay on.
+
+Conversions are always H.264. HEVC looks better at small sizes, but without a graphics chip it takes many times longer.
+In Docker, its encoder cannot use more than two processor cores without extra permissions.
 
 Original files resume at the byte where they stopped. If the file changed on the server in the meantime, the
 download starts over, because the two halves would not match.
