@@ -137,13 +137,13 @@ abstract class Screens(private val shape: String) {
     )
 
     @Test fun queue() = shoot("Queue", Tab.Downloads) {
-        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 0, {}, QueueActions())
+        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), DownloadsSection.Queue, {}, QueueActions())
     }
 
     @Test fun storage() = shoot("Storage", Tab.Downloads, content = storagePage)
 
     protected val storagePage = @Composable {
-        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 1, {}, QueueActions())
+        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), DownloadsSection.Downloaded, {}, QueueActions())
     }
 
     private val facts = SettingsFacts("http://192.168.1.20:8096", hasCard = true, hasMobileData = false, SimpleTablet.limits(), 32_000_000_000)

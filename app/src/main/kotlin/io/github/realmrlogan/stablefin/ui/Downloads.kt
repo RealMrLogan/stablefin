@@ -26,7 +26,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,37 +104,39 @@ data class QueueActions(
     val library: () -> Unit = {},
 )
 
+enum class DownloadsSection { Queue, Downloaded }
+
 @Composable
-fun DownloadsScreen(model: DownloadsModel, initialTab: Int, onRules: () -> Unit, onLibrary: () -> Unit) {
+fun DownloadsScreen(model: DownloadsModel, initialSection: DownloadsSection, onRules: () -> Unit, onLibrary: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val actions = remember(model) {
         QueueActions(model::pause, model::resume, model::first, model::remove, model::pauseAll, model::resumeAll, onRules, onLibrary)
     }
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    state?.let { DownloadsContent(it, tab, { tab = it }, actions) }
+    var section by rememberSaveable { mutableStateOf(initialSection) }
+    state?.let { DownloadsContent(it, section, { section = it }, actions) }
 }
 
 @Composable
-fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, actions: QueueActions) {
+fun DownloadsContent(state: DownloadsState, section: DownloadsSection, onSection: (DownloadsSection) -> Unit, actions: QueueActions) {
     val window = currentWindow()
     var largestFirst by rememberSaveable { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 10.dp else 14.dp)) {
         PageHeader("Downloads", Modifier.padding(horizontal = window.margin), beside = {
             val width = if (window.isPhone) Modifier.fillMaxWidth() else Modifier
-            Segments(listOf("Queue", "Downloaded"), tab, onTab, width, stretch = window.isPhone)
+            Segments(DownloadsSection.entries.map { it.name }, section.ordinal, { onSection(DownloadsSection.entries[it]) }, width, stretch = window.isPhone)
         }) {
-            if (tab == 0 && state.queue.isNotEmpty()) {
+            if (section == DownloadsSection.Queue && state.queue.isNotEmpty()) {
                 val active = state.queue.any { it.download.state == DownloadState.Running || it.download.state == DownloadState.Queued }
                 if (active) {
                     ActionButton("Pause all", actions.pauseAll, icon = Icons.Pause)
                 } else {
                     ActionButton("Resume all", actions.resumeAll, icon = Icons.Play)
                 }
-            } else if (tab == 1 && state.finished.isNotEmpty()) {
+            } else if (section == DownloadsSection.Downloaded && state.finished.isNotEmpty()) {
                 ActionButton(if (largestFirst) "Sort: size" else "Sort: title", { largestFirst = !largestFirst })
             }
         }
-        if (tab == 0) Queue(state, actions) else Storage(state, largestFirst, actions, Modifier.weight(1f))
+        if (section == DownloadsSection.Queue) Queue(state, actions) else Storage(state, largestFirst, actions, Modifier.weight(1f))
     }
 }
 

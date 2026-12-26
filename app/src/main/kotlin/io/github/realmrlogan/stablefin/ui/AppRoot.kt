@@ -2,6 +2,7 @@ package io.github.realmrlogan.stablefin.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,14 +32,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -47,21 +52,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.navigation3.ui.NavDisplay
 import io.github.realmrlogan.stablefin.Graph
-
-enum class Tab(val route: String, val label: String, val icon: () -> ImageVector) {
-    Home("home", "Home", { Icons.Home }),
-    Library("library", "Library", { Icons.Library }),
-    Downloads("downloads", "Downloads", { Icons.Download }),
-    Search("search", "Search", { Icons.Search }),
-    Settings("settings", "Settings", { Icons.Settings }),
-}
 
 @Composable
 fun AppRoot(graph: Graph) {
@@ -77,64 +75,68 @@ fun AppRoot(graph: Graph) {
 
 @Composable
 private fun SignedIn(graph: Graph) {
-    val nav = rememberNavController()
-    val play = { id: String -> nav.navigate("play/$id") }
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    val online by graph.online.collectAsStateWithLifecycle()
-    val tab = when {
-        route == null -> Tab.Home
-        route.startsWith("movie") -> Tab.Library
-        else -> Tab.entries.firstOrNull { route.startsWith(it.route) }
+    val stacks = Tab.entries.associateWith { tab ->
+        rememberSerializable(serializer = NavBackStackSerializer(Destination.serializer())) { NavBackStack(tab.root) }
     }
-    Shell(tab, online, { nav.switchTo(it.route) }) {
-        // Cross-fades cost frames on a slow tablet and add nothing here.
-        NavHost(
-            nav,
-            startDestination = Tab.Home.route,
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-        ) {
-            fun open(cell: PosterCell) = nav.navigate(if (cell.isShow) "show/${cell.id}" else "movie/${cell.id}")
-            composable(Tab.Home.route) {
-                HomeScreen(viewModel { HomeModel(graph) }, ::open, play) { nav.navigate("downloads?tab=1") }
-            }
-            composable(Tab.Library.route) { LibraryScreen(viewModel { LibraryModel(graph) }, ::open) }
-            composable("downloads?tab={tab}") { entry ->
-                DownloadsScreen(
-                    viewModel { DownloadsModel(graph) },
-                    entry.arguments?.getString("tab")?.toIntOrNull() ?: 0,
-                    onRules = { nav.navigate("settings?open=${SettingsSection.Downloads}") },
-                    onLibrary = { nav.switchTo(Tab.Library.route) },
-                )
-            }
-            composable(Tab.Search.route) { SearchScreen(viewModel { SearchModel(graph) }, ::open) }
-            composable("settings?open={open}") { entry ->
-                val open = entry.arguments?.getString("open")?.let(SettingsSection::valueOf)
-                SettingsScreen(viewModel { SettingsModel(graph) }, open)
-            }
-            composable("movie/{id}") { entry ->
-                val id = entry.itemId
-                DetailScreen(viewModel { DetailModel(graph, id) }, nav::popBackStack, { nav.navigate("choose/$id") }) { play(id) }
-            }
-            composable("show/{id}") { entry ->
-                val id = entry.itemId
-                SeasonScreen(viewModel { SeasonModel(graph, id) }, nav::popBackStack, play)
-            }
-            composable("choose/{id}") { entry ->
-                val id = entry.itemId
-                ChooseScreen(viewModel { ChooseModel(graph, id) }, nav::popBackStack)
-            }
-            composable("play/{id}") { entry -> PlayerScreen(graph, entry.itemId, nav::popBackStack) }
+    val visited = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })) { mutableStateListOf(Tab.Home) }
+    val navigator = remember { Navigator(stacks, visited) }
+    val online by graph.online.collectAsStateWithLifecycle()
+    // All tabs stay remembered, so that each one looks the same when the user comes back to it.
+    val entries = Tab.entries.associateWith { tab ->
+        rememberDecoratedNavEntries(
+            backStack = stacks.getValue(tab),
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        ) { page ->
+            // The same video can be open in two tabs, and each needs its own state.
+            NavEntry(page, contentKey = "$tab $page") { Page(it, graph, navigator) }
         }
+    }
+    Shell(navigator.tab.takeUnless { navigator.page.hidesTabs }, online, navigator::select) {
+        NavDisplay(
+            entries = visited.flatMap(entries::getValue),
+            // Cross-fades cost frames on a slow tablet and add nothing here.
+            transitionSpec = { NoTransition },
+            popTransitionSpec = { NoTransition },
+            predictivePopTransitionSpec = { NoTransition },
+            onBack = navigator::back,
+        )
     }
 }
 
-private val NavBackStackEntry.itemId: String get() = requireNotNull(arguments?.getString("id"))
+private val NoTransition = EnterTransition.None togetherWith ExitTransition.None
 
-private fun NavHostController.switchTo(route: String) = navigate(route) {
-    popUpTo(Tab.Home.route) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+@Composable
+private fun Page(page: Destination, graph: Graph, navigator: Navigator) {
+    val open = { cell: PosterCell -> navigator.open(if (cell.isShow) Destination.Show(cell.id) else Destination.Movie(cell.id)) }
+    val play = { id: String -> navigator.open(Destination.Play(id)) }
+    when (page) {
+        Destination.Home -> HomeScreen(viewModel { HomeModel(graph) }, open, play) {
+            navigator.follow(Tab.Downloads, Destination.Downloads(DownloadsSection.Downloaded))
+        }
+        Destination.Library -> LibraryScreen(viewModel { LibraryModel(graph) }, open)
+        is Destination.Downloads -> DownloadsScreen(
+            viewModel { DownloadsModel(graph) },
+            page.section,
+            onRules = { navigator.follow(Tab.Settings, Destination.Settings(SettingsSection.Downloads)) },
+            onLibrary = { navigator.follow(Tab.Library) },
+        )
+        Destination.Search -> SearchScreen(viewModel { SearchModel(graph) }, open)
+        is Destination.Settings -> SettingsScreen(viewModel { SettingsModel(graph) }, page.section) { section ->
+            when {
+                section == null -> navigator.back()
+                page.section == null -> navigator.open(Destination.Settings(section))
+                else -> navigator.replace(Destination.Settings(section))
+            }
+        }
+        is Destination.Movie -> DetailScreen(
+            viewModel { DetailModel(graph, page.id) },
+            navigator::back,
+            { navigator.open(Destination.Choose(page.id)) },
+        ) { play(page.id) }
+        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(graph, page.id) }, navigator::back, play)
+        is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(graph, page.id) }, navigator::back)
+        is Destination.Play -> PlayerScreen(graph, page.id, navigator::back)
+    }
 }
 
 /** Navigation on the side where there is width to spare and at the bottom otherwise. Full-screen pages pass no tab. */

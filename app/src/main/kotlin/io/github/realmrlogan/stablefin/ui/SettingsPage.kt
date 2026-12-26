@@ -1,6 +1,5 @@
 package io.github.realmrlogan.stablefin.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,13 +70,11 @@ class SettingsModel(private val graph: Graph) : ViewModel() {
 
 enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback("Playback"), Account("Server and account"), About("About") }
 
-/** [open] is the section to show first, for links from other pages. */
 @Composable
-fun SettingsScreen(model: SettingsModel, open: SettingsSection? = null) {
+fun SettingsScreen(model: SettingsModel, section: SettingsSection?, onSection: (SettingsSection?) -> Unit) {
     val rules by model.rules.collectAsStateWithLifecycle()
-    var section by rememberSaveable { mutableStateOf(open) }
     val facts = SettingsFacts(model.server, model.hasCard, model.hasMobileData, model.limits, model.storageBytes)
-    SettingsContent(rules, facts, section, { section = it }, model::change, model::signOut)
+    SettingsContent(rules, facts, section, onSection, model::change, model::signOut)
 }
 
 /** What this device has. A setting that would do nothing here is not shown. */
@@ -127,7 +124,6 @@ fun SettingsContent(
         }
         return
     }
-    BackHandler(section != null) { onSection(null) }
     // A new scroll position for each section, so that opening one starts at its top.
     key(section) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(window.margin, window.top)) {
