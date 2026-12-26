@@ -2,6 +2,7 @@ package io.github.realmrlogan.stablefin
 
 import android.app.Application
 import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
@@ -35,7 +36,7 @@ class PlayerGesturesTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val gestures = PlayerGestures(context, actions)
     private val view = View(context).apply { layout(0, 0, 1000, 600) }
-    private var time = 1_000L
+    private val time get() = SystemClock.uptimeMillis()
     private var downAt = 0L
 
     private fun note(name: String, by: Float = 0f) {
@@ -52,7 +53,6 @@ class PlayerGesturesTest {
     }
 
     private fun pass(ms: Long) {
-        time += ms
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     }
 
@@ -62,7 +62,9 @@ class PlayerGesturesTest {
         touch(MotionEvent.ACTION_UP, x + dx, y + dy)
     }
 
+    /** Android takes a second tap within 40 ms for a trembling finger. */
     private fun tap(x: Float) {
+        pass(60)
         touch(MotionEvent.ACTION_DOWN, x, 300f)
         touch(MotionEvent.ACTION_UP, x, 300f)
     }

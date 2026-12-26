@@ -16,7 +16,8 @@ Fire HD 10 (2023) and runs on Android 8 and newer.
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
   server later. If another device watched the video more recently, that progress wins.
 - Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
-- Two players: Android's standard one (the default) and Stablefin's own, with larger buttons and a screen lock.
+- Two players on ExoPlayer: the integrated one (the default) with swipe, tap and hold gestures, zoom and a screen lock, and
+  Stablefin's own with larger buttons.
   Switch in Settings.
 
 It needs a recent stock Jellyfin server (tested with 12.4) and no plugins. The account needs permission to
