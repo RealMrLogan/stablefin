@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
 import io.github.realmrlogan.stablefin.Graph
+import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +94,10 @@ fun SettingsContent(rules: Settings, server: String, hasCard: Boolean, onChange:
             Toggle("Only while charging", rules.onlyWhileCharging) { on -> onChange { it.copy(onlyWhileCharging = on) } }
             Setting("Always keep free", "Downloads stop before the space runs out") {
                 Picker(reserves, rules.keepFreeGigabytes, { "$it GB" }, { gb -> onChange { it.copy(keepFreeGigabytes = gb) } })
+            }
+            Heading("Watching")
+            Setting("Video player", "Stablefin has larger buttons and a screen lock") {
+                Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } })
             }
             Heading("Server and account")
             SignOut(server, onSignOut)

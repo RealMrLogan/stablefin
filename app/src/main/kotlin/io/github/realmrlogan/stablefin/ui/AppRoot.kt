@@ -67,6 +67,7 @@ fun AppRoot(graph: Graph) {
 @Composable
 private fun SignedIn(graph: Graph) {
     val nav = rememberNavController()
+    val play = { id: String -> nav.navigate("play/$id") }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val online by graph.online.collectAsStateWithLifecycle()
     val tab = when {
@@ -84,7 +85,7 @@ private fun SignedIn(graph: Graph) {
         ) {
             fun open(cell: PosterCell) = nav.navigate(if (cell.isShow) "show/${cell.id}" else "movie/${cell.id}")
             composable(Tab.Home.route) {
-                HomeScreen(viewModel { HomeModel(graph) }, ::open, { nav.navigate("play/$it") }) { nav.navigate("downloads?tab=1") }
+                HomeScreen(viewModel { HomeModel(graph) }, ::open, play) { nav.navigate("downloads?tab=1") }
             }
             composable(Tab.Library.route) { LibraryScreen(viewModel { LibraryModel(graph) }, ::open) }
             composable("downloads?tab={tab}") { entry ->
@@ -99,13 +100,11 @@ private fun SignedIn(graph: Graph) {
             composable(Tab.Settings.route) { SettingsScreen(viewModel { SettingsModel(graph) }) }
             composable("movie/{id}") { entry ->
                 val id = entry.itemId
-                DetailScreen(viewModel { DetailModel(graph, id) }, nav::popBackStack, { nav.navigate("choose/$id") }) {
-                    nav.navigate("play/$id")
-                }
+                DetailScreen(viewModel { DetailModel(graph, id) }, nav::popBackStack, { nav.navigate("choose/$id") }) { play(id) }
             }
             composable("show/{id}") { entry ->
                 val id = entry.itemId
-                SeasonScreen(viewModel { SeasonModel(graph, id) }, nav::popBackStack) { nav.navigate("play/$it") }
+                SeasonScreen(viewModel { SeasonModel(graph, id) }, nav::popBackStack, play)
             }
             composable("choose/{id}") { entry ->
                 val id = entry.itemId

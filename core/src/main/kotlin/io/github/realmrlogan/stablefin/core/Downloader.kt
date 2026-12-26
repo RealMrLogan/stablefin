@@ -80,6 +80,7 @@ class Downloader(
         onProgress: suspend (DownloadProgress) -> Unit,
     ): DownloadedMedia {
         val key = "${request.itemId}|${request.spec}|${request.tracks}"
+        finished(folder, key, request.tracks.subtitleIndex != null)?.let { return it }
         var transcode: OpenTranscode? = null
         try {
             var durations: List<Double> = emptyList()
@@ -140,6 +141,13 @@ class Downloader(
         }
     }
 
+    /** The playlist is written last, so with it in place nothing is left to ask the server. */
+    private fun finished(folder: File, key: String, wantsSubtitles: Boolean): DownloadedMedia? {
+        val playlist = File(folder, PLAYLIST).takeIf { it.isFile } ?: return null
+        if (readManifest(folder)?.key != key) return null
+        return DownloadedMedia(playlist, File(folder, SUBTITLE).takeIf { wantsSubtitles }, folderSize(folder))
+    }
+
     private suspend fun open(request: DownloadRequest.Converted): OpenTranscode {
         val started = client.startTranscode(request.itemId, request.spec, request.tracks)
         var url = started.playlistUrl
@@ -177,17 +185,14 @@ class Downloader(
     }
 
     private fun prepareFolder(folder: File, manifest: Manifest) {
-        val file = File(folder, MANIFEST)
-        val existing = if (file.isFile) {
-            runCatching { JellyfinJson.decodeFromString<Manifest>(file.readText()) }.getOrNull()
-        } else {
-            null
-        }
-        if (existing == manifest) return
+        if (readManifest(folder) == manifest) return
         // Different choices, or the video changed on the server: old pieces no longer fit.
         folder.listFiles()?.forEach { it.delete() }
-        writeAtomically(file, JellyfinJson.encodeToString(manifest))
+        writeAtomically(File(folder, MANIFEST), JellyfinJson.encodeToString(manifest))
     }
+
+    private fun readManifest(folder: File): Manifest? = File(folder, MANIFEST).takeIf { it.isFile }
+        ?.let { runCatching { JellyfinJson.decodeFromString<Manifest>(it.readText()) }.getOrNull() }
 
     // endregion
 
@@ -214,7 +219,9 @@ class Downloader(
         validator: File,
         onProgress: suspend (DownloadProgress) -> Unit,
     ) {
-        val have = if (validator.isFile) part.length() else 0L
+        // Asks for the last saved byte again. If the file was complete but not yet renamed, asking for what comes
+        // after it would be refused, and the whole download would start over.
+        val have = if (validator.isFile) (part.length() - 1).coerceAtLeast(0) else 0L
         val headers = if (have > 0) mapOf("Range" to "bytes=$have-", "If-Range" to validator.readText()) else emptyMap()
         val scope = CoroutineScope(currentCoroutineContext())
         try {

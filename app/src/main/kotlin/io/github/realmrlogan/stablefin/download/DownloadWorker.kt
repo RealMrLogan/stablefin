@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.download
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -74,13 +75,21 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             throw e
         } catch (e: IOException) {
             Log.w(TAG, "Download of ${row.itemId} stopped", e)
-            if (isTransient(e) && runAttemptCount < MAX_ATTEMPTS) {
-                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued)
+            // While the server is away nothing in the queue can work, so wait for it, however long that takes.
+            if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || !isReachable(client))) {
+                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, "Waiting for the server")
                 return Outcome.RetryLater
             }
             dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e))
             return Outcome.Continue
         }
+    }
+
+    private suspend fun isReachable(client: JellyfinClient): Boolean = try {
+        client.serverInfo()
+        true
+    } catch (_: IOException) {
+        false
     }
 
     /** Runs [block] until it finishes, or cancels it as soon as the person pauses or removes the download. */
@@ -115,6 +124,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path)
     }
 
+    @SuppressLint("UsableSpace")
     private fun roomLeft(folder: File): Long = generateSequence(folder) { it.parentFile }.first { it.exists() }.usableSpace
 
     private fun DownloadEntity.toRequest(): DownloadRequest = when (kind) {

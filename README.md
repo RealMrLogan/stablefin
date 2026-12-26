@@ -1,0 +1,62 @@
+# Stablefin
+
+A Jellyfin client for Android tablets that puts downloads and offline playback first. It is built for the
+Fire HD 10 (2023) and runs on Android 8 and newer.
+
+**Early version.** It has been tested on an emulator with Android 11, not yet on a real Fire tablet.
+
+## What it does
+
+- Downloads by size or by quality. Pick a size and the app works out the best resolution for it, or pick a
+  resolution and see how large the file can get. The original file is also available.
+- Downloads whole seasons with one size per episode, and shows the total before you start.
+- Carries on after a lost connection, a server restart or a killed app. Finished parts are never fetched again.
+- Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
+  server later. If another device watched the video more recently, that progress wins.
+- Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
+- Two players: Android's standard one (the default) and Stablefin's own, with larger buttons and a screen lock.
+  Switch in Settings.
+
+It needs a recent stock Jellyfin server (tested with 12.4) and no plugins. The account needs permission to
+download and to convert video.
+
+## How downloads work
+
+Jellyfin does not keep small copies of your videos, so it has to convert them while you download. A converted file
+cannot be resumed, because the server does not know its size or its bytes in advance. Stablefin asks for the same
+conversion as HLS instead: a fixed list of short pieces, about 10 seconds each. Every finished piece stays on the
+tablet, and the server can start converting again from any piece. After an interruption at most one piece is fetched again.
+
+Original files resume at the byte where they stopped. If the file changed on the server in the meantime, the
+download starts over, because the two halves would not match.
+
+Jellyfin treats the chosen bitrate as an upper limit. Quiet videos often end up much smaller than the size you
+picked, and the app says "up to" for that reason.
+
+## Privacy
+
+Stablefin talks to your server and to nothing else. Plain HTTP is allowed, because many home servers have no
+certificate. On a network you do not trust, use HTTPS. The access token is sent in a header, never in an address,
+and is excluded from backups.
+
+## Building
+
+You need JDK 21 and the Android SDK with platform 37.1.
+
+```sh
+./gradlew :app:assembleDebug      # installable test build
+./gradlew :core:test              # download engine, sizes, server client
+./gradlew :app:testDebugUnitTest  # library, sync, screens
+./gradlew :app:lintRelease
+```
+
+`LiveServerTest` runs against a real server when `STABLEFIN_TEST_SERVER`, `STABLEFIN_TEST_USER` and
+`STABLEFIN_TEST_PASSWORD` are set, and is skipped otherwise. Use a test server: it changes watch progress.
+
+For a signed release build, create `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and
+`keyPassword`. The file is ignored by Git.
+
+- `core`: plain Kotlin. Jellyfin API, size and quality maths, the downloader.
+- `app`: the Android app. Room database, WorkManager queue, Compose screens, Media3 playback.
+
+The Barlow typeface is used under the SIL Open Font License, see `third_party/Barlow-OFL.txt`.

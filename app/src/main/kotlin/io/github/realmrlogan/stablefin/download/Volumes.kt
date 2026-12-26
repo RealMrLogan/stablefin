@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.download
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Environment
 import java.io.File
@@ -10,6 +11,8 @@ data class Volume(val root: File, val isCard: Boolean, val freeBytes: Long, val 
 
 /** App-specific folders need no permission and are removed with the app. */
 class Volumes(private val context: Context) {
+    // The suggested alternative counts space the system could free by deleting other apps' caches.
+    @SuppressLint("UsableSpace")
     fun all(): List<Volume> = context.getExternalFilesDirs(null)
         .filterNotNull()
         .filter { Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED }

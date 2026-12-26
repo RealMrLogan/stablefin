@@ -49,7 +49,9 @@ data class ItemEntity(
     val lastPlayedAt: Long = 0,
     /** When the watch state changed here and has not reached the server yet. */
     val dirtyAt: Long? = null,
-)
+) {
+    val fullTitle: String get() = if (type == ItemType.Episode) "$seriesName, S${season ?: 0} E${episode ?: 0}, $name" else name
+}
 
 /** The columns a poster needs. Scrolling never loads overviews or track lists. */
 data class Poster(

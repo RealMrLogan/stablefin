@@ -179,7 +179,7 @@ private fun Facts(state: DetailState) {
         item.sourceBitrate?.let { "Bitrate" to Format.rate(it) },
         "Audio" to languages(item.audioTracks),
         "Subtitles" to languages(item.subtitleTracks).ifEmpty { "None" },
-        usual.spec?.let { "If you download" to "About ${Format.size(usual.expectedBytes(item))} at ${it.resolution.label}" },
+        usual.spec?.let { "If you download" to "Up to ${Format.size(usual.expectedBytes(item))} at ${it.resolution.label}" },
     )
     Panel(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {

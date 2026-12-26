@@ -10,6 +10,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+enum class PlayerKind(val label: String) {
+    /** Android's own player screen, with the controls people know from other apps. */
+    Standard("Standard"),
+
+    /** Larger buttons, a screen lock, and a line that says where the video plays from. */
+    Stablefin("Stablefin"),
+}
+
 @Serializable
 data class Settings(
     /** The usual size, in megabytes for each hour of video. */
@@ -22,6 +30,7 @@ data class Settings(
     val wifiOnly: Boolean = true,
     val onlyWhileCharging: Boolean = false,
     val keepFreeGigabytes: Int = 2,
+    val player: PlayerKind = PlayerKind.Standard,
 )
 
 /** Small app-private store. The token is excluded from backups because the manifest turns them off. */

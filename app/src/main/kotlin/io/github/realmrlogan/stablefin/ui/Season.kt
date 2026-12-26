@@ -257,7 +257,7 @@ private fun EpisodeRow(state: SeasonState, episode: ItemEntity, onPlay: (String)
             Words(listOfNotNull(Format.duration(episode.runtimeTicks), if (episode.played) "watched" else null).joinToString(", "), Type.Label, color = Tide.Mist)
         }
         if (mark == null && episode.runtimeTicks > 0) {
-            Words("About ${Format.size(state.choice(episode).expectedBytes(episode))}", Type.Strong)
+            Words("Up to ${Format.size(state.choice(episode).expectedBytes(episode))}", Type.Strong)
         }
     }
 }
@@ -274,7 +274,7 @@ private fun Options(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits)
             val text = Format.size(choice.expectedBytes(episode))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Words("About", Type.Body, Modifier.alignByBaseline(), color = Tide.Mist)
+                    Words("Up to", Type.Body, Modifier.alignByBaseline(), color = Tide.Mist)
                     Words(text.substringBefore(' '), Type.Hero, Modifier.alignByBaseline())
                     Words(text.substringAfter(' '), Type.Section, Modifier.alignByBaseline())
                 }
@@ -292,7 +292,7 @@ private fun Options(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits)
         Row {
             val count = state.chosen.size
             Words(if (count == 1) "1 episode" else "$count episodes", Type.Row, Modifier.weight(1f))
-            Words("About ${Format.size(state.totalBytes)}", Type.Row)
+            Words("Up to ${Format.size(state.totalBytes)}", Type.Row)
         }
         state.volume?.let {
             Words(

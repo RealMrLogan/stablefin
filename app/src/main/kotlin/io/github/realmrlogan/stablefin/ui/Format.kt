@@ -65,9 +65,9 @@ object Format {
 
     fun place(download: DownloadEntity) = if (download.onCard) "microSD" else "tablet storage"
 
-    /** Converted files have no exact size until they are finished. */
+    /** The server treats the bitrate as a limit, so a converted file can only come out smaller. */
     fun expected(download: DownloadEntity): String =
-        if (download.kind == DownloadKind.Original) size(download.expectedBytes) else "about ${size(download.expectedBytes)}"
+        if (download.kind == DownloadKind.Original) size(download.expectedBytes) else "up to ${size(download.expectedBytes)}"
 
     fun quality(download: DownloadEntity): String =
         if (download.kind == DownloadKind.Original) "original quality" else download.qualityLabel

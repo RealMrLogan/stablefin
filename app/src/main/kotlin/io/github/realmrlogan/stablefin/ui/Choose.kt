@@ -197,7 +197,7 @@ fun ChooseContent(
                 state.error?.let { Words(it, Type.Body, color = Tide.Flare) }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     ActionButton(
-                        "Download ${if (state.spec == null) "" else "about "}${Format.size(state.expectedBytes)}",
+                        "Download ${if (state.spec == null) "" else "up to "}${Format.size(state.expectedBytes)}",
                         onDownload,
                         emphasis = Emphasis.Main,
                         icon = Icons.Download,
@@ -247,7 +247,7 @@ private fun BySize(state: ChooseState, onChange: ((ChooseState) -> ChooseState) 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Words("About", Type.Section, Modifier.alignByBaseline(), color = Tide.Mist)
+                Words("Up to", Type.Section, Modifier.alignByBaseline(), color = Tide.Mist)
                 Words(text.substringBefore(' '), Type.Size, Modifier.alignByBaseline())
                 Words(text.substringAfter(' '), Type.Panel, Modifier.alignByBaseline())
             }
@@ -272,7 +272,7 @@ private fun BySize(state: ChooseState, onChange: ((ChooseState) -> ChooseState) 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Words("${spec.resolution.label} at ${Format.rate((spec.videoBitrate + spec.audioBitrate).toLong())}", Type.Lead)
-            Words("Quiet scenes need less, so it may come out smaller.", Type.Body, color = Tide.Mist)
+            Words("Simple scenes need less, so it often comes out smaller.", Type.Body, color = Tide.Mist)
         }
     }
 }
@@ -292,7 +292,7 @@ private fun ByQuality(state: ChooseState, onChange: ((ChooseState) -> ChooseStat
             ) {
                 Words(spec.resolution.label, Type.Button, Modifier.weight(1f))
                 Words(Format.rate((spec.videoBitrate + spec.audioBitrate).toLong()), Type.Button, Modifier.width(130.dp), color = Tide.Mist)
-                Words("About ${Format.size(spec.estimatedBytes(state.item.runtimeTicks))}", Type.Button)
+                Words("Up to ${Format.size(spec.estimatedBytes(state.item.runtimeTicks))}", Type.Button)
             }
         }
     }

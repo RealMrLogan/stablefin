@@ -18,7 +18,7 @@ object Icons {
         "M4 7h9M19 7h1M4 17h1M11 17h9 M13.3 7a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0 M5.3 17a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0",
     )
     val Server by icon("M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01")
-    val Offline by icon("M4 4l16 16 M4 5h9 M17 5h3v6h-6 M11 11H4V5 M20 13v5 M4 13h8v6H4z M16 19h-4")
+    val Offline by icon("M12 3v18M12 9l9 5M12 9l-9 5M12 18l3.5 2.5M12 18l-3.5 2.5")
     val Back by icon("M15 5l-7 7 7 7")
     val Play by icon("M8 5l11 7-11 7z", filled = true)
     val Pause by icon("M9 5v14M15 5v14")

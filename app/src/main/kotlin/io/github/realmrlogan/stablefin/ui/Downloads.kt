@@ -144,6 +144,7 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
             val isNext = row === state.queue.firstOrNull { it.download.state == DownloadState.Queued }
             val turn = when {
                 !isNext -> "Waiting"
+                row.download.error != null -> row.download.error
                 running == null && state.rules.wifiOnly && !state.onWifi -> "Waiting for Wi-Fi"
                 else -> "Next"
             }
@@ -202,7 +203,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                 }
                 ProgressBar(download.fraction, height = 12.dp)
                 Row {
-                    Words("${Format.size(download.bytes)} so far, ${Format.expected(download)} in total", Type.Button, Modifier.weight(1f))
+                    Words("${Format.size(download.bytes)} so far, ${Format.expected(download)}", Type.Button, Modifier.weight(1f))
                     Words(pace(row), Type.Body, color = Tide.Mist)
                 }
             }

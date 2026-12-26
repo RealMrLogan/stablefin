@@ -154,6 +154,26 @@ class DownloaderTest {
     }
 
     @Test
+    fun `an original that broke off after its last byte is not fetched again`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val file = downloader().download(DownloadRequest.Original("item", "mkv"), folder).mediaFile
+        file.renameTo(File(file.path + ".part"))
+        File(folder, "validator.txt").writeText("Fri, 25 Dec 2026 22:22:00 GMT")
+        val media = downloader().download(DownloadRequest.Original("item", "mkv"), folder)
+        assertArrayEquals(fake.original, media.mediaFile.readBytes())
+        assertEquals("bytes=399999-", fake.requests.last().headers["Range"])
+    }
+
+    @Test
+    fun `a finished conversion needs no server`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val first = downloader().download(request, folder)
+        fake.requests.clear()
+        assertEquals(first, downloader().download(request, folder))
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test
     fun `original file starts over when it changed on the server`() = runBlocking<Unit> {
         fake.cutOriginalOnce = true
         fake.changeAfterCut = true

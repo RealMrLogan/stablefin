@@ -1,7 +1,8 @@
 package io.github.realmrlogan.stablefin.ui
 
-import android.app.Activity
+import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,7 +68,7 @@ import io.github.realmrlogan.stablefin.core.TrackChoice
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
-import io.github.realmrlogan.stablefin.data.ItemType
+import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.download.defaultAudio
 import java.io.File
 import java.io.IOException
@@ -145,10 +145,9 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
         val item = graph.db.items().get(id) ?: return fail("This video is no longer in the library.")
         val download = graph.db.downloads().get(id)?.takeIf { it.state == DownloadState.Done }
         runtimeTicks = item.runtimeTicks
-        val title = if (item.type == ItemType.Episode) "${item.seriesName}, S${item.season ?: 0} E${item.episode ?: 0}, ${item.name}" else item.name
         val media = if (download != null) localMedia(download) else stream(item)
         _state.value = _state.value.copy(
-            title = title,
+            title = item.fullTitle,
             local = download != null,
             source = download?.let { "Playing from ${Format.place(it)}, ${it.qualityLabel}" } ?: "Streaming from your server",
         )
@@ -259,10 +258,7 @@ fun PlayerScreen(graph: Graph, id: String, onBack: () -> Unit) {
     val model = viewModel { PlayerModel(graph, id) }
     val state by model.state.collectAsStateWithLifecycle()
     val player = model.player
-    var controls by remember { mutableStateOf(true) }
-    var locked by remember { mutableStateOf(false) }
-    var touches by remember { mutableIntStateOf(0) }
-
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
     FullScreen()
     LifecycleStartEffect(player) {
         onStopOrDispose {
@@ -270,8 +266,59 @@ fun PlayerScreen(graph: Graph, id: String, onBack: () -> Unit) {
             model.save()
         }
     }
-    BackHandler(enabled = locked) { controls = true }
     LaunchedEffect(state.ended) { if (state.ended) onBack() }
+    when (settings.player) {
+        PlayerKind.Standard -> StandardPlayer(player, state, onBack)
+        PlayerKind.Stablefin -> StablefinPlayer(player, state, onBack)
+    }
+}
+
+/** Media3's own player screen. It already has seeking, speed, audio and subtitle menus. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun StandardPlayer(player: Player, state: PlayerState, onBack: () -> Unit) {
+    var controls by remember { mutableStateOf(true) }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { context ->
+                PlayerView(context).apply {
+                    keepScreenOn = true
+                    setShowSubtitleButton(true)
+                    setShowPreviousButton(false)
+                    setShowNextButton(false)
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setControllerVisibilityListener(
+                        PlayerView.ControllerVisibilityListener { controls = it == View.VISIBLE },
+                    )
+                    this.player = player
+                }
+            },
+            onRelease = { it.player = null },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (controls || state.error != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconAction(Icons.Back, "Back", onBack)
+                Words(state.title, Type.Panel, maxLines = 1)
+            }
+        }
+        if (state.error != null) {
+            Panel(Modifier.align(Alignment.Center)) { Words(state.error, Type.Lead, Modifier.width(460.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun StablefinPlayer(player: ExoPlayer, state: PlayerState, onBack: () -> Unit) {
+    var controls by remember { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+
+    BackHandler(enabled = locked) { controls = true }
     LaunchedEffect(controls, state.playing, touches) {
         if (controls && state.playing) {
             delay(4_000)
@@ -438,7 +485,7 @@ private fun RoundControl(size: Dp, color: Color, description: String, onClick: (
 
 @Composable
 private fun FullScreen() {
-    val window = (LocalContext.current as? Activity)?.window ?: return
+    val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

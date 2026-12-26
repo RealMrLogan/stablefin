@@ -125,7 +125,10 @@ class Graph(private val app: Application) {
     }
 
     fun refresh() {
-        scope.launch { tryOnline { library.sync() } }
+        scope.launch {
+            // A waiting download need not sit out its retry delay once the server answers.
+            if (tryOnline { library.sync() } && client.value != null) downloads.start()
+        }
     }
 
     /** Runs a network task whose failure only means "offline". Returns whether it worked. */
