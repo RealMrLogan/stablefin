@@ -24,7 +24,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.Graph
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
@@ -32,7 +31,6 @@ import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.audioTracks
-import io.github.realmrlogan.stablefin.download.label
 import io.github.realmrlogan.stablefin.download.subtitleTracks
 import io.github.realmrlogan.stablefin.download.usualChoice
 import java.util.Locale
@@ -185,8 +183,7 @@ private fun DownloadLine(download: DownloadEntity) {
         MarkBadge(markOf(download.state, download.fraction), size = 24.dp)
         Words(
             when (download.state) {
-                DownloadState.Done -> "${download.qualityLabel}, ${Format.size(download.bytes)} on ${Format.place(download)}" +
-                    if (download.codec == VideoCodec.HEVC && download.madeCodec == VideoCodec.H264) ". The server used H.264 instead of HEVC." else ""
+                DownloadState.Done -> "${download.qualityLabel}, ${Format.size(download.bytes)} on ${Format.place(download)}"
                 DownloadState.Failed -> download.error ?: "Download failed"
                 DownloadState.Paused -> "Paused at ${(download.fraction * 100).toInt()}%"
                 DownloadState.Queued -> "Waiting to download, ${Format.expected(download)}"
@@ -209,7 +206,7 @@ private fun Facts(state: DetailState) {
         item.sourceBitrate?.let { "Bitrate" to Format.rate(it) },
         "Audio" to languages(item.audioTracks),
         "Subtitles" to languages(item.subtitleTracks).ifEmpty { "None" },
-        "Default download" to (usual.spec?.let { "Up to ${Format.size(usual.expectedBytes(item))} at ${it.label}" } ?: "Original file"),
+        "Default download" to (usual.spec?.let { "Up to ${Format.size(usual.expectedBytes(item))} at ${it.resolution.label}" } ?: "Original file"),
     )
     Panel(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {

@@ -28,7 +28,6 @@ import io.github.realmrlogan.stablefin.core.SourceChangedException
 import io.github.realmrlogan.stablefin.core.TrackChoice
 import io.github.realmrlogan.stablefin.core.TranscodeRefusedException
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
@@ -119,8 +118,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         val made = media.made
         // The label so far says what was asked for. From here on it says what arrived.
-        val label = made?.let { video -> Format.resolution(video.width, video.height)?.let { qualityLabel(it, video.codec) } }
-        dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path, label, made?.codec)
+        val label = made?.let { video -> Format.resolution(video.width, video.height) }
+        dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path, label)
     }
 
     @SuppressLint("UsableSpace")
@@ -130,7 +129,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         DownloadKind.Original -> DownloadRequest.Original(itemId, extension)
         DownloadKind.Converted -> DownloadRequest.Converted(
             itemId,
-            TranscodeSpec(videoBitrate, audioBitrate, Resolution.valueOf(resolution), codec),
+            TranscodeSpec(videoBitrate, audioBitrate, Resolution.valueOf(resolution)),
             TrackChoice(audioIndex, subtitleIndex),
         )
     }
@@ -148,7 +147,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         e is HttpException && e.code == 401 -> "Session expired. Sign in again"
         e is HttpException && e.code == 403 -> "Your account does not have download permission"
         e is HttpException && e.code == 404 -> "The video is no longer on the server"
-        e is HttpException && row.codec == VideoCodec.HEVC -> "The server could not convert to HEVC. Use H.264"
         else -> "The server did not respond"
     }
 

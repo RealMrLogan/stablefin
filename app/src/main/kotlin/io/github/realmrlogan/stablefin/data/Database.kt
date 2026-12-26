@@ -1,9 +1,9 @@
 package io.github.realmrlogan.stablefin.data
 
 import androidx.room.AutoMigration
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
@@ -13,7 +13,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverters
 import androidx.room.Upsert
-import io.github.realmrlogan.stablefin.core.VideoCodec
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 enum class ItemType { Movie, Series, Episode }
@@ -90,9 +91,6 @@ data class DownloadEntity(
     val videoBitrate: Int = 0,
     val audioBitrate: Int = 0,
     val resolution: String = "",
-    @ColumnInfo(defaultValue = "H264") val codec: VideoCodec = VideoCodec.H264,
-    /** What the server really used. Null until the download is done. */
-    val madeCodec: VideoCodec? = null,
     val qualityLabel: String,
     val audioIndex: Int? = null,
     val audioLabel: String? = null,
@@ -242,10 +240,10 @@ interface DownloadDao {
 
     @Query(
         """UPDATE downloads SET state = 'Done', bytes = :bytes, fraction = 1, speed = NULL, remainingMs = NULL,
-        error = NULL, mediaFile = :media, subtitleFile = :subtitles, qualityLabel = COALESCE(:label, qualityLabel),
-        madeCodec = :codec WHERE itemId = :id""",
+        error = NULL, mediaFile = :media, subtitleFile = :subtitles, qualityLabel = COALESCE(:label, qualityLabel)
+        WHERE itemId = :id""",
     )
-    suspend fun finish(id: String, bytes: Long, media: String, subtitles: String?, label: String?, codec: VideoCodec?)
+    suspend fun finish(id: String, bytes: Long, media: String, subtitles: String?, label: String?)
 
     @Query("DELETE FROM downloads WHERE itemId IN (:ids)")
     suspend fun delete(ids: List<String>)
@@ -254,7 +252,19 @@ interface DownloadDao {
     suspend fun moveToFront(id: String) = setPosition(id, firstPosition() - 1)
 }
 
-@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
+/** Version 2 could also ask for HEVC. A download that is still waiting for it starts over in H.264. */
+@DeleteColumn(tableName = "downloads", columnName = "codec")
+@DeleteColumn(tableName = "downloads", columnName = "madeCodec")
+class OnlyH264 : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) =
+        db.execSQL("UPDATE downloads SET qualityLabel = REPLACE(qualityLabel, ' HEVC', '') WHERE state != 'Done'")
+}
+
+@Database(
+    entities = [ItemEntity::class, DownloadEntity::class],
+    version = 3,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class)],
+)
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {
     abstract fun items(): ItemDao

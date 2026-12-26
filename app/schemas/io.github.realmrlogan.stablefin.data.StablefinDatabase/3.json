@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "9a98631bb2d40a53a3226f77811f3e15",
+    "identityHash": "a8180f6902807a2a43f22c536492f753",
     "entities": [
       {
         "tableName": "items",
@@ -204,7 +204,7 @@
       },
       {
         "tableName": "downloads",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`itemId` TEXT NOT NULL, `state` TEXT NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `videoBitrate` INTEGER NOT NULL, `audioBitrate` INTEGER NOT NULL, `resolution` TEXT NOT NULL, `codec` TEXT NOT NULL DEFAULT 'H264', `madeCodec` TEXT, `qualityLabel` TEXT NOT NULL, `audioIndex` INTEGER, `audioLabel` TEXT, `subtitleIndex` INTEGER, `subtitleLabel` TEXT, `extension` TEXT NOT NULL, `folder` TEXT NOT NULL, `onCard` INTEGER NOT NULL, `expectedBytes` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `fraction` REAL NOT NULL, `speed` REAL, `remainingMs` INTEGER, `error` TEXT, `mediaFile` TEXT, `subtitleFile` TEXT, PRIMARY KEY(`itemId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`itemId` TEXT NOT NULL, `state` TEXT NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `videoBitrate` INTEGER NOT NULL, `audioBitrate` INTEGER NOT NULL, `resolution` TEXT NOT NULL, `qualityLabel` TEXT NOT NULL, `audioIndex` INTEGER, `audioLabel` TEXT, `subtitleIndex` INTEGER, `subtitleLabel` TEXT, `extension` TEXT NOT NULL, `folder` TEXT NOT NULL, `onCard` INTEGER NOT NULL, `expectedBytes` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `fraction` REAL NOT NULL, `speed` REAL, `remainingMs` INTEGER, `error` TEXT, `mediaFile` TEXT, `subtitleFile` TEXT, PRIMARY KEY(`itemId`))",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -247,18 +247,6 @@
             "columnName": "resolution",
             "affinity": "TEXT",
             "notNull": true
-          },
-          {
-            "fieldPath": "codec",
-            "columnName": "codec",
-            "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "'H264'"
-          },
-          {
-            "fieldPath": "madeCodec",
-            "columnName": "madeCodec",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "qualityLabel",
@@ -370,7 +358,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9a98631bb2d40a53a3226f77811f3e15')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a8180f6902807a2a43f22c536492f753')"
     ]
   }
 }

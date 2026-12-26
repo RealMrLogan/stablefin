@@ -7,10 +7,16 @@ import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -57,6 +63,8 @@ class Downloader(
     private val client: JellyfinClient,
     private val hasSpace: () -> Boolean = { true },
     private val retryDelaysMs: List<Long> = listOf(1_000, 3_000, 8_000, 20_000),
+    /** How long to measure the speed before and after adding a conversion. */
+    private val measureMs: Long = 20_000,
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     suspend fun download(
@@ -93,43 +101,21 @@ class Downloader(
                 manifest = Manifest(key, transcode!!.segments.map { it.seconds }, transcode!!.made)
             }
             prepareFolder(folder, manifest)
-            val durations = manifest.durations
-
-            val total = durations.sum()
-            var bytes = 0L
-            var seconds = 0.0
-            var fetchedSeconds = 0.0
-            val startedAt = nanoTime()
-            for (index in durations.indices) {
-                currentCoroutineContext().ensureActive()
-                val file = File(folder, segmentName(index))
-                if (!file.isFile) {
-                    retrying(onRetry = {
-                        // After a break the server can hand out a half-written piece from the old session,
-                        // so always continue in a new one.
-                        transcode?.let { close(it) }
-                        transcode = null
-                    }) {
-                        if (!hasSpace()) throw LowSpaceException()
-                        val current = transcode ?: open(request).also { transcode = it }
-                        if (current.segments.size != durations.size || !fits(manifest.made, current.made)) throw SourceChangedException()
-                        fetchSegment(current.segments[index].url, file)
-                    }
-                    fetchedSeconds += durations[index]
-                }
-                bytes += file.length()
-                seconds += durations[index]
-                val elapsed = (nanoTime() - startedAt) / 1e9
-                val speed = if (fetchedSeconds > 0 && elapsed > 0) fetchedSeconds / elapsed else null
-                onProgress(
-                    DownloadProgress(
-                        bytes = bytes,
-                        fraction = (seconds / total).toFloat(),
-                        speed = speed?.toFloat(),
-                        remainingMs = speed?.let { ((total - seconds) / it * 1000).toLong() },
-                    ),
-                )
+            val saved = manifest.durations.indices.filter { File(folder, segmentName(it)).isFile }
+            val shares = Shares(manifest.durations.indices - saved.toSet())
+            val tally = Tally(manifest.durations, onProgress)
+            tally.addSaved(saved, saved.sumOf { File(folder, segmentName(it)).length() })
+            // From here on the worker closes it.
+            val first = transcode
+            transcode = null
+            coroutineScope {
+                val workers = this
+                val helpers = launch { addHelpers(shares, tally) { workers.launch { fetchShare(it, shares, request, manifest, folder, null, tally) } } }
+                fetchShare(0, shares, request, manifest, folder, first, tally)
+                helpers.cancel()
             }
+            // What a helper gave up on after the others had finished.
+            while (!shares.isDone) fetchShare(0, shares, request, manifest, folder, null, tally)
 
             val subtitle = request.tracks.subtitleIndex?.let { index ->
                 val file = File(folder, SUBTITLE)
@@ -139,10 +125,159 @@ class Downloader(
                 file
             }
             val playlist = File(folder, PLAYLIST)
-            writeAtomically(playlist, HlsPlaylist.local(durations, ::segmentName))
+            writeAtomically(playlist, HlsPlaylist.local(manifest.durations, ::segmentName))
             return DownloadedMedia(playlist, subtitle, folderSize(folder), manifest.made)
         } finally {
             transcode?.let { close(it) }
+        }
+    }
+
+    /**
+     * One conversion can leave most of a processor idle: above all a large one. Several at once use the rest,
+     * but on a busy server they only take time from the people streaming. So this adds one at a time, and takes it
+     * back unless it clearly helps.
+     */
+    private suspend fun addHelpers(shares: Shares, tally: Tally, start: (worker: Int) -> Unit) {
+        // The first pieces include the time a conversion takes to start.
+        tally.measure(0, shares)
+        var speed = tally.measure(measureMs, shares)
+        for (worker in 1 until PARALLEL) {
+            if (!shares.add(worker)) return
+            start(worker)
+            tally.measure(0, shares)
+            val faster = tally.measure(measureMs, shares)
+            if (faster < speed * WORTHWHILE) return shares.retire(worker)
+            speed = faster
+        }
+    }
+
+    /**
+     * Fetches pieces until none are left. Each worker has its own conversion on the server, which moves on by itself
+     * from one piece to the next, so a jump gets a new one.
+     */
+    private suspend fun fetchShare(
+        worker: Int,
+        shares: Shares,
+        request: DownloadRequest.Converted,
+        manifest: Manifest,
+        folder: File,
+        first: OpenTranscode?,
+        tally: Tally,
+    ) {
+        var transcode = first
+        var last: Int? = null
+        suspend fun leave() {
+            transcode?.let { close(it) }
+            transcode = null
+        }
+        try {
+            while (true) {
+                val index = shares.next(worker) ?: return
+                if (last != null && index != last + 1) leave()
+                val file = File(folder, segmentName(index))
+                try {
+                    // After a break the server can hand out a half-written piece from the old session,
+                    // so always continue in a new one.
+                    retrying(onRetry = { leave() }) {
+                        if (!hasSpace()) throw LowSpaceException()
+                        val current = transcode ?: open(request).also { transcode = it }
+                        if (current.segments.size != manifest.durations.size || !fits(manifest.made, current.made)) throw SourceChangedException()
+                        fetchSegment(current.segments[index].url, file)
+                    }
+                } catch (e: IOException) {
+                    // A server that does not manage several conversions at once can still do them one by one.
+                    if (worker == 0 || !(isWorthRetrying(e) || e is TranscodeRefusedException)) throw e
+                    shares.giveBack(worker, index)
+                    return
+                }
+                last = index
+                tally.add(index, file.length())
+            }
+        } finally {
+            leave()
+        }
+    }
+
+    /** The missing pieces, in one run for each worker. Whoever has none left takes over part of another run. */
+    private class Shares(missing: List<Int>) {
+        private val runs = MutableList(PARALLEL) { ArrayDeque<Int>() }.also { it[0] = ArrayDeque(missing) }
+        private val retired = mutableSetOf<Int>()
+
+        val isDone: Boolean @Synchronized get() = runs.all { it.isEmpty() }
+
+        /** Gives a new worker its run, or returns false if there is too little left to share. */
+        @Synchronized
+        fun add(worker: Int): Boolean {
+            runs[worker] = takeOver() ?: return false
+            return true
+        }
+
+        /** The worker stops after its current piece, and the others finish its run. */
+        @Synchronized
+        fun retire(worker: Int) {
+            retired += worker
+        }
+
+        @Synchronized
+        fun next(worker: Int): Int? {
+            if (worker in retired) return null
+            if (runs[worker].isEmpty()) runs[worker] = takeOver() ?: return null
+            return runs[worker].removeFirst()
+        }
+
+        @Synchronized
+        fun giveBack(worker: Int, index: Int) {
+            runs[worker].addFirst(index)
+            retired += worker
+        }
+
+        private fun takeOver(): ArrayDeque<Int>? {
+            retired.firstOrNull { runs[it].isNotEmpty() }?.let { left -> return runs[left].also { runs[left] = ArrayDeque() } }
+            val longest = runs.maxBy { it.size }
+            if (longest.size < 2 * SHORTEST_RUN) return null
+            return ArrayDeque(List(longest.size / 2) { longest.removeLast() }.asReversed())
+        }
+    }
+
+    /** Adds up what all workers have fetched. */
+    private inner class Tally(private val durations: List<Double>, private val onProgress: suspend (DownloadProgress) -> Unit) {
+        private val lock = Mutex()
+        private val total = durations.sum()
+        private val startedAt = nanoTime()
+        private var bytes = 0L
+        private var seconds = 0.0
+        private val fetched = MutableStateFlow(0.0)
+
+        /** Seconds of video fetched per second from now on, over at least [ms] and a few pieces. */
+        suspend fun measure(ms: Long, shares: Shares): Double {
+            val before = fetched.value
+            val from = nanoTime()
+            delay(ms)
+            fetched.first { it - before >= MEASURED_SECONDS || shares.isDone }
+            return (fetched.value - before) / ((nanoTime() - from) / 1e9)
+        }
+
+        suspend fun addSaved(indices: List<Int>, size: Long) {
+            if (indices.isEmpty()) return
+            bytes = size
+            seconds = indices.sumOf { durations[it] }
+            onProgress(DownloadProgress(bytes, (seconds / total).toFloat()))
+        }
+
+        suspend fun add(index: Int, size: Long) = lock.withLock {
+            bytes += size
+            seconds += durations[index]
+            fetched.value += durations[index]
+            val elapsed = (nanoTime() - startedAt) / 1e9
+            val speed = if (elapsed > 0) fetched.value / elapsed else null
+            onProgress(
+                DownloadProgress(
+                    bytes = bytes,
+                    fraction = (seconds / total).toFloat(),
+                    speed = speed?.toFloat(),
+                    remainingMs = speed?.let { ((total - seconds) / it * 1000).toLong() },
+                ),
+            )
         }
     }
 
@@ -176,8 +311,7 @@ class Downloader(
         val spec = request.spec
         val video = "TranscodeSpec(videoBitrate=${spec.videoBitrate}, audioBitrate=${spec.audioBitrate}, resolution=${spec.resolution})"
         val tracks = "TrackChoice(audioIndex=${request.tracks.audioIndex}, subtitleIndex=${request.tracks.subtitleIndex})"
-        val codec = if (spec.codec == VideoCodec.H264) "" else "|${spec.codec}"
-        return "${request.itemId}|$video|$tracks$codec"
+        return "${request.itemId}|$video|$tracks"
     }
 
     /** Tells the server to stop converting, even when this download was just cancelled. */
@@ -195,7 +329,7 @@ class Downloader(
 
     private suspend fun fetchSegment(url: HttpUrl, target: File) {
         val part = File(target.path + PART)
-        client.stream(url) { response -> response.copyTo(part) }
+        client.stream(url, patient = true) { response -> response.copyTo(part) }
         if (!isTransportStream(part)) {
             part.delete()
             throw IOException("The server returned a damaged piece")
@@ -355,6 +489,17 @@ class Downloader(
     }
 
     companion object {
+        /** Conversions at once. More could use up the memory of a small server. */
+        private const val PARALLEL = 3
+
+        /** How much faster another conversion has to make the download. */
+        private const val WORTHWHILE = 1.25
+
+        private const val MEASURED_SECONDS = 60.0
+
+        /** In pieces. Starting a conversion takes a few seconds, so shorter runs are not worth one. */
+        private const val SHORTEST_RUN = 6
+
         const val PLAYLIST = "index.m3u8"
         const val SUBTITLE = "subtitles.vtt"
         private const val MANIFEST = "manifest.json"

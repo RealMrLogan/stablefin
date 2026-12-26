@@ -40,11 +40,12 @@ object Format {
 
     fun resolution(width: Int?, height: Int?): String? = when {
         width == null || height == null -> null
-        width > 2600 -> "4K"
-        width > 1900 -> "1080p"
-        width > 1200 -> "720p"
-        width > 800 -> "480p"
-        else -> "${height}p"
+        maxOf(width, height) > 2600 -> "4K"
+        // Wide movies have fewer lines than their name says, and 4:3 videos are narrower.
+        maxOf(width, height) > 1900 || minOf(width, height) > 1000 -> "1080p"
+        maxOf(width, height) > 1200 || minOf(width, height) > 700 -> "720p"
+        maxOf(width, height) > 800 -> "480p"
+        else -> "${minOf(width, height)}p"
     }
 
     fun codec(name: String?): String? = when (name?.lowercase(Locale.ROOT)) {

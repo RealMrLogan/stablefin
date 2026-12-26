@@ -4,7 +4,6 @@ import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Settings
@@ -23,12 +22,6 @@ data class DownloadChoice(
     fun expectedBytes(item: ItemEntity): Long =
         spec?.estimatedBytes(item.runtimeTicks) ?: item.sourceBytes ?: 0
 }
-
-/** Such as "720p" or "720p HEVC". H.264 is the usual case, so it goes without saying. */
-fun qualityLabel(resolution: String, codec: VideoCodec): String =
-    if (codec == VideoCodec.H264) resolution else "$resolution ${codec.label}"
-
-val TranscodeSpec.label: String get() = qualityLabel(resolution.label, codec)
 
 val ItemEntity.audioTracks: List<Track> get() = tracks.filter { it.kind == TrackKind.Audio }
 val ItemEntity.subtitleTracks: List<Track> get() = tracks.filter { it.kind == TrackKind.Subtitle }
@@ -56,7 +49,6 @@ fun ItemEntity.canCopy(decoders: Decoders, keep: Resolution?, audio: Track?, sub
 fun ItemEntity.choose(
     bytes: Long,
     keep: Resolution?,
-    codec: VideoCodec,
     audio: Track?,
     subtitle: Track?,
     onCard: Boolean,
@@ -66,12 +58,11 @@ fun ItemEntity.choose(
     // Without a running time the server cannot convert.
     if (runtimeTicks <= 0) return original
     if (bytes >= (sourceBytes ?: Long.MAX_VALUE) && canCopy(decoders, keep, audio, subtitle)) return original
-    val limits = decoders.limits(this)
     val size = bytes.coerceIn(Quality.sizeRange(runtimeTicks, sourceBytes))
-    return original.copy(spec = Quality.forTargetSize(size, runtimeTicks, limits.largest, keep, limits.codec(codec)))
+    return original.copy(spec = Quality.forTargetSize(size, runtimeTicks, decoders.limits(this).largest, keep))
 }
 
 /** The choice the app starts from, following the download rules in settings. */
 fun Settings.usualChoice(item: ItemEntity, decoders: Decoders): DownloadChoice = item.choose(
-    usualBytes(item.runtimeTicks), keepResolution, codec, item.defaultAudio(audioLanguage), item.subtitleIn(subtitleLanguage), saveToCard, decoders,
+    usualBytes(item.runtimeTicks), keepResolution, item.defaultAudio(audioLanguage), item.subtitleIn(subtitleLanguage), saveToCard, decoders,
 )

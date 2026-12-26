@@ -100,14 +100,6 @@ class DownloaderTest {
     }
 
     @Test
-    fun `HEVC is asked for by itself`() = runBlocking<Unit> {
-        val hevc = request.copy(spec = Quality.forBitrate(2_000_000, codec = VideoCodec.HEVC))
-        downloader().download(hevc, temp.newFolder())
-        val body = fake.requests.first { it.url.encodedPath.endsWith("PlaybackInfo") }.body!!.utf8()
-        assertTrue(body, body.contains("\"VideoCodec\":\"hevc\"") && !body.contains("h264"))
-    }
-
-    @Test
     fun `carries on with pieces saved by the first test version`() = runBlocking<Unit> {
         val folder = temp.newFolder()
         val key = "item|TranscodeSpec(videoBitrate=${request.spec.videoBitrate}, audioBitrate=128000, resolution=P720)" +
@@ -153,6 +145,41 @@ class DownloaderTest {
         fake.pieces.clear()
         downloader().download(request, folder)
         assertEquals(listOf("s2:1", "s2:2"), fake.pieces)
+    }
+
+    private fun longDownload(folder: File, length: Int = 120, onProgress: suspend (DownloadProgress) -> Unit = {}) = runBlocking {
+        fake.length = length
+        Downloader(client, retryDelaysMs = listOf(1, 1), measureMs = 100).download(request, folder, onProgress)
+        assertEquals(length, folder.listFiles()!!.count { it.extension == "ts" })
+        assertEquals("no piece is converted twice", length, fake.pieces.size)
+        assertEquals("every conversion is stopped", fake.pieces.map { it.substringBefore(':') }.toSet(), fake.stopped.toSet())
+    }
+
+    @Test
+    fun `several parts are converted at once while that is faster`() {
+        fake.pieceMs = 30
+        val seen = mutableListOf<DownloadProgress>()
+        longDownload(temp.newFolder()) { seen += it }
+        assertTrue("${fake.stopped}", fake.stopped.size >= 3)
+        assertEquals("fractions only grow", seen.map { it.fraction }.sorted(), seen.map { it.fraction })
+        assertEquals(1f, seen.last().fraction)
+    }
+
+    @Test
+    fun `a busy server gets one conversion at a time`() {
+        fake.pieceMs = 100
+        fake.isBusy = true
+        longDownload(temp.newFolder(), length = 50)
+        val sessions = fake.pieces.map { it.substringBefore(':') }
+        assertTrue("only the trial used a second one: $sessions", sessions.count { it == "s2" } < 12)
+        assertFalse(sessions.zipWithNext().any { (a, b) -> a == "s3" && b == "s1" })
+    }
+
+    @Test
+    fun `one conversion does it all if the server refuses more`() {
+        fake.pieceMs = 10
+        fake.refused = 2..4
+        longDownload(temp.newFolder())
     }
 
     @Test
@@ -227,6 +254,15 @@ class DownloaderTest {
         val failOnce = mutableSetOf<Int>()
         val damageOnce = mutableSetOf<Int>()
         var stallAt: Int? = null
+        var length = 3
+
+        /** How long one piece takes to convert. A busy server makes only one at a time. */
+        var pieceMs = 0L
+        var isBusy = false
+        private var pieceDoneAt = 0L
+
+        /** Requests for a conversion to turn down, counted from 1. */
+        var refused = IntRange.EMPTY
         var deny = false
         var cutOriginalOnce = false
         var changeAfterCut = false
@@ -240,6 +276,7 @@ class DownloaderTest {
             val session = request.url.queryParameter("s")
             return when {
                 deny -> MockResponse(code = 401)
+                path.endsWith("/PlaybackInfo") && sessions.get() + 1 in refused -> json("{}").also { sessions.incrementAndGet() }
                 path.endsWith("/PlaybackInfo") -> {
                     val id = "s${sessions.incrementAndGet()}"
                     json(
@@ -249,7 +286,7 @@ class DownloaderTest {
                 }
                 path.endsWith("master.m3u8") -> text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1.640028,mp4a.40.2\",RESOLUTION=1280x720\nmain.m3u8?s=$session\n")
                 path.endsWith("main.m3u8") ->
-                    text((0..2).joinToString("\n", "#EXTM3U\n") { "#EXTINF:10, nodesc\nhls1/main/$it.ts?s=$session" })
+                    text((0 until length).joinToString("\n", "#EXTM3U\n") { "#EXTINF:10, nodesc\nhls1/main/$it.ts?s=$session" })
                 path.endsWith(".ts") -> piece(path.substringAfterLast('/').removeSuffix(".ts").toInt(), session!!)
                 path.endsWith(".vtt") -> text("WEBVTT")
                 path.endsWith("ActiveEncodings") -> {
@@ -261,8 +298,17 @@ class DownloaderTest {
             }
         }
 
+        /** The processor works on between requests, but on one piece at a time, whoever asks. */
+        @Synchronized
+        private fun waitForProcessor(): Long {
+            val now = System.nanoTime() / 1_000_000
+            pieceDoneAt = maxOf(pieceDoneAt + pieceMs, now)
+            return pieceDoneAt - now
+        }
+
         private fun piece(index: Int, session: String): MockResponse {
             pieces += "$session:$index"
+            Thread.sleep(if (isBusy) waitForProcessor() else pieceMs)
             if (failOnce.remove(index)) return MockResponse(code = 500)
             val good = ByteArray(188).also { it[0] = 0x47 }
             val body = if (damageOnce.remove(index)) good.copyOf(100) else good

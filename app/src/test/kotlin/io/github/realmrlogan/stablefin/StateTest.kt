@@ -1,7 +1,6 @@
 package io.github.realmrlogan.stablefin
 
 import io.github.realmrlogan.stablefin.core.Resolution
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Settings
@@ -10,15 +9,15 @@ import io.github.realmrlogan.stablefin.data.TrackKind
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.VideoNeed
 import io.github.realmrlogan.stablefin.download.Volume
+import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.ui.Format
 import io.github.realmrlogan.stablefin.ui.SeasonEdits
+import io.github.realmrlogan.stablefin.ui.SettingsFacts
 import io.github.realmrlogan.stablefin.ui.chooseState
 import io.github.realmrlogan.stablefin.ui.escapeLike
 import io.github.realmrlogan.stablefin.ui.seasonState
 import io.github.realmrlogan.stablefin.ui.trade
 import java.io.File
-import io.github.realmrlogan.stablefin.download.limits
-import io.github.realmrlogan.stablefin.ui.SettingsFacts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,8 +73,6 @@ class StateTest {
         assertEquals("Low quality at this file size. Increase the size.", trade(state.choice.spec!!, true))
         val small = state.copy(bytes = 1_600_000_000)
         assertEquals("Reduced quality at this file size.", trade(small.choice.spec!!, true))
-        val hevc = state.copy(codec = VideoCodec.HEVC, bytes = 2_000_000_000)
-        assertNull(trade(hevc.choice.spec!!, true))
         assertNull(trade(state.copy(keep = null).choice.spec!!, false))
     }
 
@@ -86,12 +83,10 @@ class StateTest {
 
             override fun playsAudio(mime: String) = true
         }
-        val rules = Settings(keepResolution = Resolution.P1080, codec = VideoCodec.HEVC)
+        val rules = Settings(keepResolution = Resolution.P1080)
         val state = chooseState(movie.copy(sourceWidth = 1280, sourceHeight = 720), rules, tablet, old)
         assertEquals(listOf(null, Resolution.P720, Resolution.P480), state.limits.resolutions)
         assertEquals(Resolution.P720, state.keep)
-        assertEquals(emptyList<VideoCodec>(), state.limits.codecs)
-        assertEquals(VideoCodec.H264, state.choice.spec!!.codec)
     }
 
     @Test
@@ -115,19 +110,27 @@ class StateTest {
     }
 
     @Test
+    fun `names a resolution as people know it`() {
+        assertEquals("1080p", Format.resolution(1920, 800))
+        assertEquals("1080p", Format.resolution(1440, 1080))
+        assertEquals("720p", Format.resolution(960, 720))
+        assertEquals("576p", Format.resolution(720, 576))
+        assertEquals("4K", Format.resolution(3840, 1600))
+    }
+
+    @Test
     fun `settings leave out what the device does not have`() {
         val facts = SettingsFacts("", hasCard = false, hasMobileData = false, SimpleTablet.limits(), 16_000_000_000)
         assertEquals(listOf(1, 2), facts.reserves)
     }
 
     @Test
-    fun `season page keeps a resolution and a format too`() {
+    fun `season page keeps a resolution too`() {
         val show = movie.copy(id = "s", type = ItemType.Series)
         val episode = movie.copy(id = "e", type = ItemType.Episode, season = 1, episode = 1)
-        val edits = SeasonEdits(keep = Resolution.P1080, codec = VideoCodec.HEVC, megabytesPerHour = 300)
+        val edits = SeasonEdits(keep = Resolution.P1080, megabytesPerHour = 300)
         val state = seasonState(show, listOf(episode), emptyList(), edits, Settings(), tablet, true, SimpleTablet)
-        val spec = state.choice(episode).spec!!
-        assertEquals(Resolution.P1080 to VideoCodec.HEVC, spec.resolution to spec.codec)
+        assertEquals(Resolution.P1080, state.choice(episode).spec!!.resolution)
     }
 
     @Test

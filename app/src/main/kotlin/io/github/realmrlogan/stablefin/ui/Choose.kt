@@ -28,7 +28,6 @@ import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.Track
@@ -41,7 +40,6 @@ import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.canCopy
 import io.github.realmrlogan.stablefin.download.choose
 import io.github.realmrlogan.stablefin.download.defaultAudio
-import io.github.realmrlogan.stablefin.download.label
 import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.subtitleIn
 import io.github.realmrlogan.stablefin.download.subtitleTracks
@@ -60,7 +58,6 @@ data class ChooseState(
     val bytes: Long,
     /** Null fits the resolution to the size. */
     val keep: Resolution?,
-    val codec: VideoCodec,
     val audio: Track?,
     val subtitle: Track?,
     val volume: Volume?,
@@ -86,7 +83,7 @@ data class ChooseState(
     val smaller: Long get() = minOf(size - sizeStep(size - 1), conversions.last).coerceIn(range)
     val larger: Long get() = (size + sizeStep(size)).coerceIn(range)
 
-    val choice: DownloadChoice get() = item.choose(size, keep, codec, audio, subtitle, volume?.isCard ?: false, decoders)
+    val choice: DownloadChoice get() = item.choose(size, keep, audio, subtitle, volume?.isCard ?: false, decoders)
     val expectedBytes: Long get() = choice.expectedBytes(item)
     val freeAfter: Long get() = (volume?.freeBytes ?: 0) - expectedBytes
     val fits: Boolean get() = freeAfter >= keepFreeBytes
@@ -115,7 +112,6 @@ internal fun chooseState(item: ItemEntity, rules: Settings, volume: Volume?, dec
         item = item,
         bytes = rules.usualBytes(item.runtimeTicks),
         keep = limits.keep(rules.keepResolution),
-        codec = limits.codec(rules.codec),
         audio = item.defaultAudio(rules.audioLanguage),
         subtitle = item.subtitleIn(rules.subtitleLanguage),
         volume = volume,

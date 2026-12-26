@@ -6,7 +6,6 @@ import android.media.MediaFormat
 import android.os.Build
 import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.Resolution
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -23,15 +22,10 @@ interface Decoders {
     fun playsAudio(mime: String): Boolean
 }
 
-/** What a conversion may use so that it plays here: nothing above [largest], and HEVC only if it can go as high. */
-data class Limits(val largest: Resolution, val hevc: Boolean) {
+/** What a conversion may use so that it plays here: nothing above [largest]. */
+data class Limits(val largest: Resolution) {
     /** The choices for the resolution. Null is automatic. 360p is only for the smallest files. */
     val resolutions: List<Resolution?> = listOf(null) + Resolution.entries.filter { it != Resolution.P360 && it >= largest }
-
-    /** Empty when there is nothing to choose. */
-    val codecs: List<VideoCodec> = if (hevc) VideoCodec.entries else emptyList()
-
-    fun codec(wanted: VideoCodec): VideoCodec = if (hevc) wanted else VideoCodec.H264
 
     /** The nearest choice that is not above [wanted]. */
     fun keep(wanted: Resolution?): Resolution? = wanted?.let { resolutions.firstOrNull { it != null && it >= wanted } }
@@ -39,17 +33,17 @@ data class Limits(val largest: Resolution, val hevc: Boolean) {
 
 /** Limits for one video, or for this device alone if there is no [item]. */
 fun Decoders.limits(item: ItemEntity? = null): Limits {
-    fun plays(mime: String, size: Resolution) = plays(VideoNeed(mime, null, size.maxWidth, size.height, item?.sourceFrameRate))
     val source = Quality.largestFor(item?.sourceWidth, item?.sourceHeight)
-    val largest = Resolution.entries.firstOrNull { it >= source && plays(MediaFormat.MIMETYPE_VIDEO_AVC, it) } ?: Resolution.P360
-    return Limits(largest, plays(MediaFormat.MIMETYPE_VIDEO_HEVC, largest))
+    val largest = Resolution.entries.firstOrNull {
+        it >= source && plays(VideoNeed(MediaFormat.MIMETYPE_VIDEO_AVC, null, it.maxWidth, it.height, item?.sourceFrameRate))
+    }
+    return Limits(largest ?: Resolution.P360)
 }
 
 /** One set of choices for several videos. [Limits.largest] is that of the most detailed one. */
 fun Decoders.limits(items: List<ItemEntity>): Limits {
     if (items.isEmpty()) return limits()
-    val each = items.map { limits(it) }
-    return Limits(each.minOf { it.largest }, each.all { it.hevc })
+    return Limits(items.minOf { limits(it).largest })
 }
 
 object DeviceDecoders : Decoders {

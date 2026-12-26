@@ -51,6 +51,8 @@ class JellyfinClient(
     private val token: String? = null,
     private val userId: String? = null,
 ) {
+    private val patientHttp by lazy { http.newBuilder().readTimeout(10, TimeUnit.MINUTES).build() }
+
     val baseUrl: HttpUrl = requireNotNull(normalizeServerUrl(serverUrl)) { "Not a server address: $serverUrl" }
 
     val authorizationHeader: String = buildString {
@@ -168,10 +170,13 @@ class JellyfinClient(
 
     suspend fun text(url: HttpUrl): String = execute(request(url).build()) { it.body.string() }
 
-    /** Runs a request and hands the open response to [read] on an I/O thread. */
-    suspend fun <T> stream(url: HttpUrl, headers: Map<String, String> = emptyMap(), read: (Response) -> T): T {
+    /**
+     * Runs a request and hands the open response to [read] on an I/O thread. A [patient] one waits long enough for a
+     * slow server to convert a piece. Giving up sooner would start the conversion over, and it would never get there.
+     */
+    suspend fun <T> stream(url: HttpUrl, headers: Map<String, String> = emptyMap(), patient: Boolean = false, read: (Response) -> T): T {
         val request = request(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
-        return execute(request, read)
+        return execute(request, if (patient) patientHttp else http, read)
     }
 
     private fun url(path: String, vararg query: Pair<String, String?>): HttpUrl =
@@ -194,10 +199,10 @@ class JellyfinClient(
         return Request.Builder().url(url).header("Authorization", authorizationHeader)
     }
 
-    private suspend inline fun <reified T> get(url: HttpUrl): T = execute(request(url).build(), ::decode)
+    private suspend inline fun <reified T> get(url: HttpUrl): T = execute(request(url).build(), read = ::decode)
 
     private suspend inline fun <reified T> post(url: HttpUrl, body: String): T =
-        execute(request(url).post(json(body)).build(), ::decode)
+        execute(request(url).post(json(body)).build(), read = ::decode)
 
     private suspend fun postUnit(url: HttpUrl, body: String) = executeUnit(request(url).post(json(body)).build())
 
@@ -209,7 +214,7 @@ class JellyfinClient(
 
     private fun json(body: String): RequestBody = body.toRequestBody(JSON_TYPE)
 
-    private suspend fun <T> execute(request: Request, read: (Response) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> execute(request: Request, http: OkHttpClient = this.http, read: (Response) -> T): T = withContext(Dispatchers.IO) {
         http.newCall(request).await().use { response ->
             if (!response.isSuccessful) throw HttpException(response.code, request.url.encodedPath)
             read(response)
@@ -260,9 +265,7 @@ class JellyfinClient(
                                 put("Context", "Streaming")
                                 put("Protocol", "hls")
                                 put("Container", "ts")
-                                // Naming only this codec matters: offered a choice, the server prefers H.264 unless its owner
-                                // turned HEVC on, but asked for HEVC alone it makes HEVC either way.
-                                put("VideoCodec", spec.codec.serverName)
+                                put("VideoCodec", "h264")
                                 put("AudioCodec", "aac")
                                 put("MaxAudioChannels", "2")
                                 put("MinSegments", 1)
@@ -274,13 +277,12 @@ class JellyfinClient(
                         add(
                             buildJsonObject {
                                 put("Type", "Video")
-                                put("Codec", spec.codec.serverName)
+                                put("Codec", "h264")
                                 putJsonArray("Conditions") {
                                     add(condition("LessThanEqual", "Width", "${spec.resolution.maxWidth}"))
                                     add(condition("LessThanEqual", "Height", "${spec.resolution.height}"))
-                                    add(condition("EqualsAny", "VideoProfile", if (spec.codec == VideoCodec.HEVC) "main" else "high|main|baseline"))
-                                    // Level 4.1 for both. HEVC counts in thirds of a tenth.
-                                    add(condition("LessThanEqual", "VideoLevel", if (spec.codec == VideoCodec.HEVC) "123" else "41"))
+                                    add(condition("EqualsAny", "VideoProfile", "high|main|baseline"))
+                                    add(condition("LessThanEqual", "VideoLevel", "41"))
                                     add(condition("LessThanEqual", "VideoBitDepth", "8"))
                                 }
                             },

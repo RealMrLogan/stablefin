@@ -178,11 +178,6 @@ private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Set
     Setting("Resolution") {
         Picker(facts.limits.resolutions, facts.limits.keep(rules.keepResolution), ::resolutionLabel, { keep -> onChange { it.copy(keepResolution = keep) } }, spoken = "Resolution")
     }
-    if (facts.limits.hevc) {
-        Setting("Video codec", "HEVC has better quality at small file sizes, but converts more slowly") {
-            Picker(facts.limits.codecs, rules.codec, { it.label }, { codec -> onChange { it.copy(codec = codec) } }, spoken = "Video codec")
-        }
-    }
     Setting("Audio language") {
         Picker(languages, rules.audioLanguage, { languageName(it) ?: "Default" }, { a -> onChange { it.copy(audioLanguage = a) } }, spoken = "Audio language")
     }

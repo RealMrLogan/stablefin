@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
@@ -46,8 +45,7 @@ class Downloads(
                 videoBitrate = choice.spec?.videoBitrate ?: 0,
                 audioBitrate = choice.spec?.audioBitrate ?: 0,
                 resolution = choice.spec?.resolution?.name.orEmpty(),
-                codec = choice.spec?.codec ?: VideoCodec.H264,
-                qualityLabel = choice.spec?.label ?: "Original",
+                qualityLabel = choice.spec?.resolution?.label ?: "Original",
                 audioIndex = choice.audio?.index,
                 audioLabel = choice.audio?.label,
                 subtitleIndex = choice.subtitle?.index,

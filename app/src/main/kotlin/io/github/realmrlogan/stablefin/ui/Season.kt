@@ -38,7 +38,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
@@ -74,7 +73,6 @@ data class SeasonEdits(
     val subtitle: String? = null,
     /** Null fits the resolution to the size. */
     val keep: Resolution? = null,
-    val codec: VideoCodec = VideoCodec.H264,
 )
 
 data class SeasonState(
@@ -88,7 +86,6 @@ data class SeasonState(
     val audio: String?,
     val subtitle: String?,
     val keep: Resolution?,
-    val codec: VideoCodec,
     /** What this device can play of every episode shown. */
     val limits: Limits,
     val decoders: Decoders,
@@ -98,7 +95,7 @@ data class SeasonState(
 ) {
     fun choice(item: ItemEntity): DownloadChoice {
         val bytes = (megabytesPerHour * 1e6 * item.runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
-        return item.choose(bytes, keep, codec, item.defaultAudio(audio), item.subtitleIn(subtitle), volume?.isCard ?: false, decoders)
+        return item.choose(bytes, keep, item.defaultAudio(audio), item.subtitleIn(subtitle), volume?.isCard ?: false, decoders)
     }
 
     val chosen: List<ItemEntity> get() = episodes.filter { it.id in picked && it.runtimeTicks > 0 }
@@ -113,7 +110,7 @@ data class SeasonState(
 
 class SeasonModel(private val graph: Graph, private val id: String) : ViewModel() {
     private val edits = MutableStateFlow(
-        graph.settings.settings.value.let { SeasonEdits(audio = it.audioLanguage, subtitle = it.subtitleLanguage, keep = it.keepResolution, codec = it.codec) },
+        graph.settings.settings.value.let { SeasonEdits(audio = it.audioLanguage, subtitle = it.subtitleLanguage, keep = it.keepResolution) },
     )
 
     val state: StateFlow<SeasonState?> = combine(
@@ -174,7 +171,6 @@ internal fun seasonState(
         audio = edits.audio,
         subtitle = edits.subtitle,
         keep = limits.keep(edits.keep),
-        codec = limits.codec(edits.codec),
         limits = limits,
         decoders = decoders,
         volume = volume,
