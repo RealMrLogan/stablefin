@@ -37,7 +37,7 @@ class Downloads(
         db.items().upsert(picks.map { it.first }.filter { db.items().get(it.id) == null })
         var position = dao.lastPosition()
         val rows = picks.map { (item, choice) ->
-            val volume = volumes.pick(choice.onCard) ?: throw IOException("No storage is available")
+            val volume = volumes.pick(choice.onCard) ?: throw IOException("No storage available")
             DownloadEntity(
                 itemId = item.id,
                 state = DownloadState.Queued,

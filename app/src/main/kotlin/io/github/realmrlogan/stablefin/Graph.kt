@@ -2,6 +2,7 @@ package io.github.realmrlogan.stablefin
 
 import android.app.Application
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -50,6 +51,9 @@ class Graph(private val app: Application) {
     val db: StablefinDatabase by lazy {
         Room.databaseBuilder(app, StablefinDatabase::class.java, "stablefin.db").build()
     }
+
+    /** False on most tablets. */
+    val hasMobileData: Boolean = app.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
     private val device = DeviceIdentity(settings.deviceId, Build.MODEL ?: "Android", BuildConfig.VERSION_NAME)
 

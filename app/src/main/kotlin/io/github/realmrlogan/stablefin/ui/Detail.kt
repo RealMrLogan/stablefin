@@ -29,6 +29,7 @@ import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Track
+import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.label
@@ -49,7 +50,7 @@ class DetailModel(private val graph: Graph, private val id: String) : ViewModel(
         graph.db.downloads().observe(id),
         graph.settings.settings,
         graph.online,
-    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it), online) } }
+    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it, DeviceDecoders), online) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -137,13 +138,13 @@ private data class DetailButton(val label: String, val icon: ImageVector?, val e
 private fun buttons(state: DetailState, act: DetailActions): List<DetailButton> {
     fun main(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DetailButton(label, icon, Emphasis.Main, enabled, onClick)
     fun quiet(label: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) = DetailButton(label, icon, Emphasis.Quiet, enabled, onClick)
-    val stream = quiet("Stream now", Icons.Play, state.online, act.play)
+    val stream = quiet("Stream", Icons.Play, state.online, act.play)
     val cancel = quiet("Cancel download", Icons.Close, onClick = act.remove)
     return when (state.download?.state) {
         null -> listOf(main("Download", Icons.Download, state.online, act.download), stream)
         DownloadState.Done -> listOf(
             main(if (state.item.positionTicks > 0) "Resume" else "Play", Icons.Play, onClick = act.play),
-            quiet("Change size", null, state.online, act.download),
+            quiet("Change quality", null, state.online, act.download),
             quiet("Remove", Icons.Trash, onClick = act.remove),
         )
         DownloadState.Failed -> listOf(main("Try again", Icons.Retry, onClick = act.resume), cancel, stream)
@@ -185,8 +186,8 @@ private fun DownloadLine(download: DownloadEntity) {
         Words(
             when (download.state) {
                 DownloadState.Done -> "${download.qualityLabel}, ${Format.size(download.bytes)} on ${Format.place(download)}" +
-                    if (download.codec == VideoCodec.HEVC && download.madeCodec == VideoCodec.H264) ". Your server made H.264 instead of HEVC." else ""
-                DownloadState.Failed -> download.error ?: "Something went wrong"
+                    if (download.codec == VideoCodec.HEVC && download.madeCodec == VideoCodec.H264) ". The server used H.264 instead of HEVC." else ""
+                DownloadState.Failed -> download.error ?: "Download failed"
                 DownloadState.Paused -> "Paused at ${(download.fraction * 100).toInt()}%"
                 DownloadState.Queued -> "Waiting to download, ${Format.expected(download)}"
                 DownloadState.Running -> "${(download.fraction * 100).toInt()}% downloaded, ${Format.expected(download)}"
@@ -208,7 +209,7 @@ private fun Facts(state: DetailState) {
         item.sourceBitrate?.let { "Bitrate" to Format.rate(it) },
         "Audio" to languages(item.audioTracks),
         "Subtitles" to languages(item.subtitleTracks).ifEmpty { "None" },
-        usual.spec?.let { "If you download" to "Up to ${Format.size(usual.expectedBytes(item))} at ${it.label}" },
+        "Default download" to (usual.spec?.let { "Up to ${Format.size(usual.expectedBytes(item))} at ${it.label}" } ?: "Original file"),
     )
     Panel(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {

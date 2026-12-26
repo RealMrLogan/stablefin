@@ -145,11 +145,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         e is LowSpaceException -> "Not enough space"
         e is SourceChangedException -> "The video changed on the server"
         e is TranscodeRefusedException -> "The server could not convert this video"
-        e is HttpException && e.code == 401 -> "Sign in again to continue"
-        e is HttpException && e.code == 403 -> "Your account may not download this"
+        e is HttpException && e.code == 401 -> "Session expired. Sign in again"
+        e is HttpException && e.code == 403 -> "Your account does not have download permission"
         e is HttpException && e.code == 404 -> "The video is no longer on the server"
-        e is HttpException && row.codec == VideoCodec.HEVC -> "The server could not make HEVC. Choose H.264 instead"
-        else -> "The server stopped responding"
+        e is HttpException && row.codec == VideoCodec.HEVC -> "The server could not convert to HEVC. Use H.264"
+        else -> "The server did not respond"
     }
 
     // region Notification

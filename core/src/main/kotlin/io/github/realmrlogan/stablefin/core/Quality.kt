@@ -70,8 +70,8 @@ object Quality {
         else -> 96_000
     }
 
-    /** Never scales up: a 720p source stays at 720p or below. */
-    fun resolutionFor(totalBitrate: Int, sourceWidth: Int? = null, codec: VideoCodec = VideoCodec.H264): Resolution {
+    /** Never above [largest], the most that the source holds and the device plays. */
+    fun resolutionFor(totalBitrate: Int, largest: Resolution = Resolution.P1080, codec: VideoCodec = VideoCodec.H264): Resolution {
         val worth = totalBitrate * codec.efficiency
         val byBitrate = when {
             worth >= 3_000_000 -> Resolution.P1080
@@ -79,20 +79,21 @@ object Quality {
             worth >= 700_000 -> Resolution.P480
             else -> Resolution.P360
         }
-        return minOf(byBitrate, largestFor(sourceWidth), compareBy { it.maxWidth })
+        return minOf(byBitrate, largest, compareBy { it.maxWidth })
     }
 
-    /** The most detail a source of this width holds. */
-    fun largestFor(sourceWidth: Int?): Resolution =
-        Resolution.entries.lastOrNull { sourceWidth != null && it.maxWidth >= sourceWidth } ?: Resolution.P1080
+    /** The smallest resolution that keeps all the detail of a source. Height matters too, for 4:3 and tall videos. */
+    fun largestFor(sourceWidth: Int?, sourceHeight: Int?): Resolution = Resolution.entries.lastOrNull {
+        sourceWidth != null && it.maxWidth >= sourceWidth && it.height >= (sourceHeight ?: 0)
+    } ?: Resolution.P1080
 
     /**
      * [totalBitrate] covers video, audio and container. [keep] fixes the resolution whatever the bitrate, though never
-     * above the source.
+     * above [largest].
      */
     fun forBitrate(
         totalBitrate: Int,
-        sourceWidth: Int? = null,
+        largest: Resolution = Resolution.P1080,
         keep: Resolution? = null,
         codec: VideoCodec = VideoCodec.H264,
     ): TranscodeSpec {
@@ -100,9 +101,9 @@ object Quality {
         val audio = audioBitrateFor(total)
         val video = TranscodeSpec.withoutContainer(total) - audio
         val resolution = if (keep == null) {
-            resolutionFor(total, sourceWidth, codec)
+            resolutionFor(total, largest, codec)
         } else {
-            minOf(keep, largestFor(sourceWidth), compareBy { it.maxWidth })
+            minOf(keep, largest, compareBy { it.maxWidth })
         }
         return TranscodeSpec(max(video, MIN_VIDEO_BITRATE), audio, resolution, codec)
     }
@@ -110,13 +111,13 @@ object Quality {
     fun forTargetSize(
         bytes: Long,
         runtimeTicks: Long,
-        sourceWidth: Int? = null,
+        largest: Resolution = Resolution.P1080,
         keep: Resolution? = null,
         codec: VideoCodec = VideoCodec.H264,
     ): TranscodeSpec {
         require(runtimeTicks > 0) { "Runtime is unknown" }
         val total = bytes * 8.0 * TICKS_PER_SECOND / runtimeTicks
-        return forBitrate(min(total, MAX_TOTAL_BITRATE.toDouble()).toInt(), sourceWidth, keep, codec)
+        return forBitrate(min(total, MAX_TOTAL_BITRATE.toDouble()).toInt(), largest, keep, codec)
     }
 
     /** How many steps more detailed [spec] is than its bitrate comfortably carries. Zero or less is fine. */

@@ -277,6 +277,7 @@ class JellyfinClient(
                                 put("Codec", spec.codec.serverName)
                                 putJsonArray("Conditions") {
                                     add(condition("LessThanEqual", "Width", "${spec.resolution.maxWidth}"))
+                                    add(condition("LessThanEqual", "Height", "${spec.resolution.height}"))
                                     add(condition("EqualsAny", "VideoProfile", if (spec.codec == VideoCodec.HEVC) "main" else "high|main|baseline"))
                                     // Level 4.1 for both. HEVC counts in thirds of a tenth.
                                     add(condition("LessThanEqual", "VideoLevel", if (spec.codec == VideoCodec.HEVC) "123" else "41"))

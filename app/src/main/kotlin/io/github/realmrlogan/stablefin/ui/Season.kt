@@ -36,7 +36,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.Graph
-import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.core.VideoCodec
@@ -47,10 +46,12 @@ import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
+import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.audioTracks
+import io.github.realmrlogan.stablefin.download.choose
 import io.github.realmrlogan.stablefin.download.defaultAudio
-import io.github.realmrlogan.stablefin.download.playsHevc
+import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.subtitleIn
 import io.github.realmrlogan.stablefin.download.subtitleTracks
 import io.github.realmrlogan.stablefin.download.thisDevice
@@ -88,15 +89,16 @@ data class SeasonState(
     val subtitle: String?,
     val keep: Resolution?,
     val codec: VideoCodec,
-    val offersHevc: Boolean,
+    /** What this device can play of every episode shown. */
+    val limits: Limits,
+    val decoders: Decoders,
     val volume: Volume?,
     val keepFreeBytes: Long,
     val online: Boolean,
 ) {
     fun choice(item: ItemEntity): DownloadChoice {
         val bytes = (megabytesPerHour * 1e6 * item.runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
-        val spec = Quality.forTargetSize(bytes.coerceIn(Quality.sizeRange(item.runtimeTicks, item.sourceBytes)), item.runtimeTicks, item.sourceWidth, keep, codec)
-        return DownloadChoice(spec, item.defaultAudio(audio), item.subtitleIn(subtitle), volume?.isCard ?: false)
+        return item.choose(bytes, keep, codec, item.defaultAudio(audio), item.subtitleIn(subtitle), volume?.isCard ?: false, decoders)
     }
 
     val chosen: List<ItemEntity> get() = episodes.filter { it.id in picked && it.runtimeTicks > 0 }
@@ -160,7 +162,7 @@ internal fun seasonState(
     // Specials are season 0. Start with the first regular season.
     val season = edits.season ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 1
     val episodes = all.filter { (it.season ?: 0) == season }
-    val offersHevc = decoders.playsHevc(episodes.mapNotNull { it.sourceWidth }.maxOrNull())
+    val limits = decoders.limits(episodes)
     return SeasonState(
         show = show,
         seasons = seasons,
@@ -171,9 +173,10 @@ internal fun seasonState(
         megabytesPerHour = edits.megabytesPerHour ?: rules.megabytesPerHour,
         audio = edits.audio,
         subtitle = edits.subtitle,
-        keep = edits.keep,
-        codec = if (offersHevc) edits.codec else VideoCodec.H264,
-        offersHevc = offersHevc,
+        keep = limits.keep(edits.keep),
+        codec = limits.codec(edits.codec),
+        limits = limits,
+        decoders = decoders,
         volume = volume,
         keepFreeBytes = rules.keepFreeGigabytes * 1_000_000_000L,
         online = online,
@@ -231,8 +234,8 @@ private fun Episodes(
                 Header(state, onChange, onBack, Modifier.padding(horizontal = margin))
                 PickButtons(state, onChange, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin))
                 if (state.episodes.isEmpty()) {
-                    val detail = if (state.online) "Loading them from your server." else "Connect to your server to see them."
-                    Hint("No episodes yet", detail, Modifier.padding(horizontal = margin))
+                    val (title, detail) = if (state.online) "Loading episodes" to null else "No episodes" to "Connect to your server to load the episodes."
+                    Hint(title, detail, Modifier.padding(horizontal = margin))
                 }
             }
         }
@@ -286,11 +289,11 @@ private fun Header(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) 
 private fun PickButtons(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier) {
     val missing = state.missing
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActionButton(if (currentWindow().isPhone) "Next only" else "Next episode only", {
+        ActionButton(if (currentWindow().isPhone) "Next" else "Select next", {
             val next = missing.firstOrNull { !it.played } ?: missing.firstOrNull()
             onChange { it.copy(picked = setOfNotNull(next?.id)) }
         }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
-        ActionButton("All missing", { onChange { it.copy(picked = missing.mapTo(HashSet()) { e -> e.id }) } }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
+        ActionButton(if (currentWindow().isPhone) "All" else "Select all", { onChange { it.copy(picked = missing.mapTo(HashSet()) { e -> e.id }) } }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
         ActionButton("Clear", { onChange { it.copy(picked = emptySet()) } }, emphasis = Emphasis.Outline)
     }
 }
@@ -339,17 +342,18 @@ private fun EpisodeSize(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEd
             Type.Section,
             { step(-100) },
             { step(100) },
+            exact = choice.spec == null,
         )
-        val spec = choice.spec ?: return@Column
-        Words("${spec.resolution.label} at ${Format.rate(spec.totalBitrate.toLong())}, ${Format.duration(episode.runtimeTicks)} each", Type.Strong)
-        trade(spec, state.keep != null, state.offersHevc)?.let { Words(it, Type.Label, color = Tide.Mist) }
+        val quality = choice.spec?.let { "${it.resolution.label} at ${Format.rate(it.totalBitrate.toLong())}" } ?: "Original file"
+        Words("$quality, ${Format.duration(episode.runtimeTicks)} per episode", Type.Strong)
+        choice.spec?.let { trade(it, state.keep != null) }?.let { Words(it, Type.Label, color = Tide.Mist) }
     }
 }
 
 /** Each picker takes a title when there is room for one above it. */
 @Composable
 private fun AudioPicker(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier, title: String? = null) =
-    Picker(state.audioLanguages, state.audio, { languageName(it) ?: "Original language" }, { a -> onChange { it.copy(audio = a) } }, modifier, title, "Audio")
+    Picker(state.audioLanguages, state.audio, { languageName(it) ?: if (title == null) "Default audio" else "Default" }, { a -> onChange { it.copy(audio = a) } }, modifier, title, "Audio")
 
 @Composable
 private fun SubtitlePicker(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier, title: String? = null) = Picker(
@@ -364,24 +368,13 @@ private fun SubtitlePicker(state: SeasonState, onChange: ((SeasonEdits) -> Seaso
 
 @Composable
 private fun KeepPicker(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier, title: String? = null) = Picker(
-    keepable(state.episodes.mapNotNull { it.sourceWidth }.maxOrNull()),
+    state.limits.resolutions,
     state.keep,
-    { if (it == null && title == null) "Auto resolution" else resolutionLabel(it) },
+    { if (it == null && title == null) "Automatic resolution" else resolutionLabel(it) },
     { k -> onChange { it.copy(keep = k) } },
     modifier,
     title,
     "Resolution",
-)
-
-@Composable
-private fun CodecPicker(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier, title: String? = null) = Picker(
-    VideoCodec.entries,
-    state.codec,
-    { if (title == null) it.label else codecLabel(it) },
-    { c -> onChange { it.copy(codec = c) } },
-    modifier,
-    title,
-    "Video format",
 )
 
 private fun SeasonState.space(): String? = volume?.let {
@@ -399,7 +392,6 @@ private fun Options(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits)
             Words("Size per episode", Type.Panel)
             EpisodeSize(state, onChange)
             KeepPicker(state, onChange, fill, "Resolution")
-            if (state.offersHevc) CodecPicker(state, onChange, fill, "Video format")
             AudioPicker(state, onChange, fill, "Audio")
             SubtitlePicker(state, onChange, fill, "Subtitles")
         }
@@ -430,10 +422,7 @@ private fun CompactOptions(state: SeasonState, onChange: ((SeasonEdits) -> Seaso
             AudioPicker(state, onChange, Modifier.weight(1f))
             SubtitlePicker(state, onChange, Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KeepPicker(state, onChange, Modifier.weight(1f))
-            if (state.offersHevc) CodecPicker(state, onChange, Modifier.weight(1f))
-        }
+        KeepPicker(state, onChange, Modifier.fillMaxWidth())
         if (!state.fits) Words("Not enough space", Type.Label, color = Tide.Flare)
         val count = state.chosen.size
         ActionButton(

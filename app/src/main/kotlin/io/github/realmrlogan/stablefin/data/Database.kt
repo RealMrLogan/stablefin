@@ -46,6 +46,8 @@ data class ItemEntity(
     val sourceCodec: String? = null,
     val sourceBitDepth: Int? = null,
     val sourceRange: String? = null,
+    val sourceProfile: String? = null,
+    val sourceFrameRate: Double? = null,
     val container: String? = null,
     val tracks: List<Track> = emptyList(),
     // Watch state.
@@ -252,7 +254,7 @@ interface DownloadDao {
     suspend fun moveToFront(id: String) = setPosition(id, firstPosition() - 1)
 }
 
-@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {
     abstract fun items(): ItemDao

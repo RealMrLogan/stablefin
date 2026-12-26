@@ -63,6 +63,7 @@ data class DownloadsState(
     val volumes: List<Volume>,
     val rules: Settings,
     val onWifi: Boolean = true,
+    val hasMobileData: Boolean = true,
 )
 
 class DownloadsModel(private val graph: Graph) : ViewModel() {
@@ -73,7 +74,7 @@ class DownloadsModel(private val graph: Graph) : ViewModel() {
         graph.settings.settings,
         graph.onWifi,
     ) { queue, finished, shows, rules, onWifi ->
-        DownloadsState(queue, finished, shows.associateBy({ it.id }, { it.imageTag }), graph.volumes.all(), rules, onWifi)
+        DownloadsState(queue, finished, shows.associateBy({ it.id }, { it.imageTag }), graph.volumes.all(), rules, onWifi, graph.hasMobileData)
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun act(block: suspend () -> Unit) {
@@ -121,7 +122,7 @@ fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, acti
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 10.dp else 14.dp)) {
         PageHeader("Downloads", Modifier.padding(horizontal = window.margin), beside = {
             val width = if (window.isPhone) Modifier.fillMaxWidth() else Modifier
-            Segments(listOf("Queue", "On this $thisDevice"), tab, onTab, width, stretch = window.isPhone)
+            Segments(listOf("Queue", "Downloaded"), tab, onTab, width, stretch = window.isPhone)
         }) {
             if (tab == 0 && state.queue.isNotEmpty()) {
                 val active = state.queue.any { it.download.state == DownloadState.Running || it.download.state == DownloadState.Queued }
@@ -131,7 +132,7 @@ fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, acti
                     ActionButton("Resume all", actions.resumeAll, icon = Icons.Play)
                 }
             } else if (tab == 1 && state.finished.isNotEmpty()) {
-                ActionButton(if (largestFirst) "Largest first" else "Title", { largestFirst = !largestFirst })
+                ActionButton(if (largestFirst) "Sort: size" else "Sort: title", { largestFirst = !largestFirst })
             }
         }
         if (tab == 0) Queue(state, actions) else Storage(state, largestFirst, actions, Modifier.weight(1f))
@@ -144,8 +145,8 @@ fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, acti
 private fun Queue(state: DownloadsState, actions: QueueActions) {
     val margin = currentWindow().margin
     if (state.queue.isEmpty()) {
-        Hint("Nothing is downloading", "Downloads you start appear here. You can pause them, or carry on after a break.", Modifier.padding(horizontal = margin)) {
-            ActionButton("Open the library", actions.library, emphasis = Emphasis.Main)
+        Hint("No active downloads", "Download a video from the library.", Modifier.padding(horizontal = margin)) {
+            ActionButton("Open library", actions.library, emphasis = Emphasis.Main)
         }
         return
     }
@@ -158,7 +159,7 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
                 !isNext -> "Waiting"
                 row.download.error != null -> row.download.error
                 running == null && state.rules.wifiOnly && !state.onWifi -> "Waiting for Wi-Fi"
-                else -> "Next"
+                else -> "Next in queue"
             }
             QueueRow(row, turn, isNext, state.showTags, actions)
             Rule()
@@ -167,12 +168,12 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 val rules = state.rules
                 Words(
-                    "Downloads run ${if (rules.wifiOnly) "on Wi-Fi only" else "on any network"}${if (rules.onlyWhileCharging) " while charging" else ""}, one at a time.",
+                    listOfNotNull("Wi-Fi only".takeIf { rules.wifiOnly && state.hasMobileData }, "Only while charging".takeIf { rules.onlyWhileCharging }).joinToString(", "),
                     Type.Body,
                     color = Tide.Mist,
                 )
                 Box(Modifier.heightIn(min = 48.dp).clickable(onClick = actions.rules), contentAlignment = Alignment.Center) {
-                    Words("Change rules", Type.Strong.copy(textDecoration = TextDecoration.Underline))
+                    Words("Download settings", Type.Strong.copy(textDecoration = TextDecoration.Underline))
                 }
             }
         }
@@ -215,7 +216,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                 }
                 ProgressBar(download.fraction, height = 12.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Words("${Format.size(download.bytes)} so far, ${Format.expected(download)}", Type.Strong)
+                    Words("${Format.size(download.bytes)} downloaded, ${Format.expected(download)}", Type.Strong)
                     Words(pace(row), Type.Label, color = Tide.Mist)
                 }
             }
@@ -236,7 +237,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                 }
                 ProgressBar(download.fraction, height = 12.dp)
                 Row {
-                    Words("${Format.size(download.bytes)} so far, ${Format.expected(download)}", Type.Button, Modifier.weight(1f))
+                    Words("${Format.size(download.bytes)} downloaded, ${Format.expected(download)}", Type.Button, Modifier.weight(1f))
                     Words(pace(row), Type.Body, color = Tide.Mist)
                 }
             }
@@ -246,8 +247,8 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
 
 private fun pace(row: DownloadWithItem): String {
     val left = row.download.remainingMs?.let(Format::remaining)
-    val speed = row.download.speed?.let { "Your server is converting at %.1fx speed.".format(Locale.ROOT, it) }
-    return listOfNotNull(left?.let { "$it." }, speed).joinToString(" ").ifEmpty { "Waiting for the server to start." }
+    val speed = row.download.speed?.let { "Conversion speed: %.1fx.".format(Locale.ROOT, it) }
+    return listOfNotNull(left?.let { "$it." }, speed).joinToString(" ").ifEmpty { "Waiting for the server." }
 }
 
 @Composable
@@ -264,9 +265,9 @@ private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags:
             when (download.state) {
                 DownloadState.Failed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MarkBadge(Mark.Problem, size = 22.dp)
-                    Words("${download.error ?: "Something went wrong"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = lines + 1)
+                    Words("${download.error ?: "Download failed"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = lines + 1)
                 }
-                DownloadState.Paused -> Words("Paused. ${Format.size(download.bytes)} so far, $size", Type.Body, color = Tide.Mist, maxLines = lines)
+                DownloadState.Paused -> Words("Paused. ${Format.size(download.bytes)} downloaded, $size", Type.Body, color = Tide.Mist, maxLines = lines)
                 else -> Words("$turn. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Mist, maxLines = lines)
             }
         }
@@ -314,7 +315,7 @@ private fun grouped(rows: List<DownloadWithItem>): List<StoredGroup> = rows
             },
             isWatched = watched == group.size,
             quality = group.map { it.download.qualityLabel }.distinct().singleOrNull() ?: "Mixed",
-            place = group.map { if (it.download.onCard) "microSD" else thisDevice.replaceFirstChar(Char::uppercase) }.distinct().singleOrNull() ?: "Both",
+            place = group.map { if (it.download.onCard) "microSD" else thisDevice.replaceFirstChar(Char::uppercase) }.distinct().singleOrNull() ?: "$thisDevice and microSD".replaceFirstChar(Char::uppercase),
             bytes = group.sumOf { it.download.bytes },
         )
     }
@@ -339,7 +340,7 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
         LazyColumn(Modifier.weight(1f), list, PaddingValues(start = margin, end = margin, bottom = 12.dp)) {
             item(key = "volumes") {
                 Volumes(state)
-                if (groups.isEmpty()) Hint("Nothing on this $thisDevice yet", "Finished downloads are listed here with their size.")
+                if (groups.isEmpty()) Hint("No downloads", "Completed downloads appear here.")
             }
             items(groups, key = { it.ids.first() }) { group ->
                 val on = picked.containsAll(group.ids)
@@ -382,7 +383,7 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconAction(Icons.Close, "Clear the selection", { picked = emptySet() })
+                IconAction(Icons.Close, "Clear selection", { picked = emptySet() })
                 ActionButton("Watched", pickWatched, emphasis = Emphasis.Outline)
                 ActionButton("Remove ${Format.size(bytes)}", remove, Modifier.weight(1f), Emphasis.Main, Icons.Trash)
             }
@@ -428,7 +429,7 @@ private fun VolumePanel(volume: Volume, mine: Long, modifier: Modifier) {
                 Words("${Format.size(volume.freeBytes)} free", Type.Strong)
             }
             StorageBar(mine / total, others / total)
-            Words("Stablefin ${Format.size(mine)}, everything else ${Format.size(others)}", Type.Small, color = Tide.Mist)
+            Words("Stablefin ${Format.size(mine)}, other ${Format.size(others)}", Type.Small, color = Tide.Mist)
         }
     }
 }

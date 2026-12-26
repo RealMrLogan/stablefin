@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin
 
+import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Settings
@@ -8,10 +9,9 @@ import io.github.realmrlogan.stablefin.data.TrackKind
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.VideoNeed
 import io.github.realmrlogan.stablefin.download.unplayablePart
-import io.github.realmrlogan.stablefin.data.DownloadKind
-import io.github.realmrlogan.stablefin.ui.ChooseBy
 import io.github.realmrlogan.stablefin.ui.chooseState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -38,7 +38,7 @@ class PlayableTest {
     fun `ordinary files are kept as they are`() {
         assertNull(problem(movie))
         assertNull(problem(movie.copy(sourceCodec = "hevc", container = "mov,mp4,m4a")))
-        assertNull(chooseState(movie, Settings(), emptyList(), SimpleTablet).copy(by = ChooseBy.Original).spec)
+        assertNull(problem(movie.copy(sourceProfile = "Main", sourceFrameRate = 23.976)))
     }
 
     @Test
@@ -64,9 +64,27 @@ class PlayableTest {
     }
 
     @Test
-    fun `an original the tablet cannot play is converted`() {
-        val state = chooseState(audio("eng" to "dts"), Settings(), emptyList(), SimpleTablet).copy(by = ChooseBy.Original)
-        assertEquals(DownloadKind.Converted, state.choice.kind)
-        assertEquals("the best the server can make", 9e9, state.expectedBytes.toDouble(), 1e8)
+    fun `names formats that few decoders handle`() {
+        assertEquals("studio-quality H.264 video", problem(movie.copy(sourceProfile = "High 4:2:2")))
+        assertEquals("studio-quality HEVC video", problem(movie.copy(sourceCodec = "hevc", sourceProfile = "Rext", sourceBitDepth = 12)))
+        val slow = object : Decoders by SimpleTablet {
+            override fun plays(video: VideoNeed) = (video.frameRate ?: 0.0) <= 30
+        }
+        assertEquals("60 fps H.264 video", movie.copy(sourceFrameRate = 59.94).unplayablePart(slow, null))
+    }
+
+    @Test
+    fun `the original is offered only where it plays`() {
+        val large = movie.copy(sourceBytes = 20_000_000_000)
+        val state = chooseState(large, Settings(), null, SimpleTablet).copy(bytes = 20_000_000_000)
+        assertNull(state.choice.spec)
+        val converted = state.copy(bytes = state.smaller)
+        assertNotNull("one step down is the largest conversion", converted.choice.spec)
+        assertNull("and one step up is the original again", converted.copy(bytes = converted.larger).choice.spec)
+        assertNotNull("a chosen resolution needs a conversion", state.copy(keep = Resolution.P720).choice.spec)
+
+        val dts = chooseState(audio("eng" to "dts"), Settings(), null, SimpleTablet).copy(bytes = 20_000_000_000)
+        assertNotNull(dts.choice.spec)
+        assertEquals("the size reaches the best the server can make", 9e9, dts.expectedBytes.toDouble(), 1e8)
     }
 }

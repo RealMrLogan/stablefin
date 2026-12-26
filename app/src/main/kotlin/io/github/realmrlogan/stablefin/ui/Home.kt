@@ -114,13 +114,13 @@ fun HomeContent(state: HomeState, onOpen: (PosterCell) -> Unit, onPlay: (String)
     PosterGrid(state.cells, onOpen, Modifier.statusBarsPadding(), PaddingValues(horizontal = window.margin, vertical = window.top)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             PageHeader("Ready to watch") {
-                if (!state.online) OfflinePill(if (window.isPhone) "No connection" else "No connection. Watch progress syncs later.")
+                if (!state.online) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
             }
             if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, onPlay)
             if (state.cells.isEmpty()) {
                 Hint(
-                    "Nothing on this $thisDevice yet",
-                    "Pick something in the library and choose how big the file may be. It will be here when you have no connection.",
+                    "No downloads",
+                    "Download a video from the library to watch it offline.",
                 )
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -135,6 +135,8 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
         sourceCodec = video?.codec ?: old?.sourceCodec,
         sourceBitDepth = video?.bitDepth ?: old?.sourceBitDepth,
         sourceRange = video?.videoRangeType ?: old?.sourceRange,
+        sourceProfile = video?.profile ?: old?.sourceProfile,
+        sourceFrameRate = video?.referenceFrameRate ?: old?.sourceFrameRate,
         container = source?.container ?: old?.container,
         tracks = source?.mediaStreams?.mapNotNull { stream ->
             val kind = when {

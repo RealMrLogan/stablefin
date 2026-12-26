@@ -39,11 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
 import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Resolution
-import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.DeviceDecoders
-import io.github.realmrlogan.stablefin.download.playsHevc
+import io.github.realmrlogan.stablefin.download.Limits
+import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.thisDevice
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +53,9 @@ class SettingsModel(private val graph: Graph) : ViewModel() {
     val rules: StateFlow<Settings> = graph.settings.settings
     val server: String get() = graph.settings.lastServer
     val hasCard: Boolean = graph.volumes.all().any { it.isCard }
-    val offersHevc: Boolean = DeviceDecoders.playsHevc()
+    val hasMobileData: Boolean = graph.hasMobileData
+    val limits: Limits = DeviceDecoders.limits()
+    val storageBytes: Long = graph.volumes.all().minOfOrNull { it.totalBytes } ?: 0
 
     fun change(edit: (Settings) -> Settings) {
         val before = rules.value
@@ -74,17 +76,24 @@ enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback
 fun SettingsScreen(model: SettingsModel, open: SettingsSection? = null) {
     val rules by model.rules.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(open) }
-    val facts = SettingsFacts(model.server, model.hasCard, model.offersHevc)
+    val facts = SettingsFacts(model.server, model.hasCard, model.hasMobileData, model.limits, model.storageBytes)
     SettingsContent(rules, facts, section, { section = it }, model::change, model::signOut)
 }
 
-data class SettingsFacts(val server: String, val hasCard: Boolean, val offersHevc: Boolean)
+/** What this device has. A setting that would do nothing here is not shown. */
+data class SettingsFacts(
+    val server: String,
+    val hasCard: Boolean,
+    val hasMobileData: Boolean,
+    val limits: Limits,
+    val storageBytes: Long,
+) {
+    /** Reserving more than a quarter of the storage would leave too little for videos. */
+    val reserves: List<Int> get() = listOf(1, 2, 5, 10).filter { it == 1 || it * 4_000_000_000L <= storageBytes }
+}
 
 private val sizes = listOf(300, 500, 750, 1000, 1500, 2000, 3000, 4000)
 private val languages = listOf(null, "eng", "spa", "fre", "ger", "ita", "jpn", "kor", "por", "chi", "rus", "ara", "hin")
-private val reserves = listOf(1, 2, 5, 10)
-
-private val resolutions = listOf(null, Resolution.P1080, Resolution.P720, Resolution.P480)
 
 /** The list of sections and the open one side by side where there is room, and one after the other elsewhere. */
 @Composable
@@ -156,53 +165,53 @@ private fun SectionRow(section: SettingsSection, on: Boolean, onClick: () -> Uni
 
 @Composable
 private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Settings) -> Settings) -> Unit) {
-    Heading("What to download")
-    Setting("Usual size", "A 2-hour movie is ${Format.size(rules.megabytesPerHour * 2_000_000L)} at most") {
+    Heading("Download defaults")
+    Setting("File size", "Maximum ${Format.size(rules.megabytesPerHour * 2_000_000L)} for a 2-hour movie") {
         Picker(
             (sizes + rules.megabytesPerHour).distinct().sorted(),
             rules.megabytesPerHour,
             { "%.1f GB per hour".format(Locale.ROOT, it / 1000.0) },
             { size -> onChange { it.copy(megabytesPerHour = size) } },
-            spoken = "Usual size",
+            spoken = "File size",
         )
     }
-    Setting("Resolution", "Automatic picks what looks best at the size") {
-        Picker(resolutions, rules.keepResolution, ::resolutionLabel, { keep -> onChange { it.copy(keepResolution = keep) } }, spoken = "Resolution")
+    Setting("Resolution") {
+        Picker(facts.limits.resolutions, facts.limits.keep(rules.keepResolution), ::resolutionLabel, { keep -> onChange { it.copy(keepResolution = keep) } }, spoken = "Resolution")
     }
-    if (facts.offersHevc) {
-        Setting("Video format", "HEVC looks better at small sizes, but takes the server longer") {
-            Picker(VideoCodec.entries, rules.codec, { it.label }, { codec -> onChange { it.copy(codec = codec) } }, spoken = "Video format")
+    if (facts.limits.hevc) {
+        Setting("Video codec", "HEVC has better quality at small file sizes, but converts more slowly") {
+            Picker(facts.limits.codecs, rules.codec, { it.label }, { codec -> onChange { it.copy(codec = codec) } }, spoken = "Video codec")
         }
     }
-    Setting("Audio") {
-        Picker(languages, rules.audioLanguage, { languageName(it) ?: "Original language" }, { a -> onChange { it.copy(audioLanguage = a) } }, spoken = "Audio")
+    Setting("Audio language") {
+        Picker(languages, rules.audioLanguage, { languageName(it) ?: "Default" }, { a -> onChange { it.copy(audioLanguage = a) } }, spoken = "Audio language")
     }
-    Setting("Subtitles") {
-        Picker(languages, rules.subtitleLanguage, { languageName(it) ?: "Off" }, { s -> onChange { it.copy(subtitleLanguage = s) } }, spoken = "Subtitles")
+    Setting("Subtitle language") {
+        Picker(languages, rules.subtitleLanguage, { languageName(it) ?: "Off" }, { s -> onChange { it.copy(subtitleLanguage = s) } }, spoken = "Subtitle language")
     }
     if (facts.hasCard) {
         val storage = "$thisDevice storage"
-        Setting("Save to", "Uses $storage if the card is missing") {
+        Setting("Storage location") {
             Picker(
                 listOf(true, false),
                 rules.saveToCard,
                 { if (it) "microSD card" else storage.replaceFirstChar(Char::uppercase) },
                 { c -> onChange { it.copy(saveToCard = c) } },
-                spoken = "Save to",
+                spoken = "Storage location",
             )
         }
     }
-    Heading("When to download")
-    Toggle("Wi-Fi only", rules.wifiOnly) { on -> onChange { it.copy(wifiOnly = on) } }
-    Toggle("Only while charging", rules.onlyWhileCharging) { on -> onChange { it.copy(onlyWhileCharging = on) } }
-    Setting("Always keep free", "Downloads stop before the space runs out") {
-        Picker(reserves, rules.keepFreeGigabytes, { "$it GB" }, { gb -> onChange { it.copy(keepFreeGigabytes = gb) } }, spoken = "Always keep free")
+    Heading("Download conditions")
+    if (facts.hasMobileData) Toggle("Use Wi-Fi only", rules.wifiOnly) { on -> onChange { it.copy(wifiOnly = on) } }
+    Toggle("Download only while charging", rules.onlyWhileCharging) { on -> onChange { it.copy(onlyWhileCharging = on) } }
+    Setting("Reserved free space", "Downloads stop at this limit") {
+        Picker((facts.reserves + rules.keepFreeGigabytes).distinct().sorted(), rules.keepFreeGigabytes, { "$it GB" }, { gb -> onChange { it.copy(keepFreeGigabytes = gb) } }, spoken = "Reserved free space")
     }
 }
 
 @Composable
 private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit) {
-    Setting("Video player", "Stablefin has larger buttons and a screen lock") {
+    Setting("Video player", "The Stablefin player has larger controls and a screen lock") {
         Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } }, spoken = "Video player")
     }
 }
@@ -210,10 +219,10 @@ private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit
 @Composable
 private fun SignOut(server: String, onSignOut: () -> Unit) {
     var sure by rememberSaveable { mutableStateOf(false) }
-    Setting(server.ifEmpty { "Not connected" }, if (sure) "This also removes every download from this $thisDevice." else null, controlWidth = 340.dp) {
+    Setting(server.ifEmpty { "Not connected" }, if (sure) "This deletes all downloads from this $thisDevice" else null, controlWidth = 340.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
             if (sure) {
-                ActionButton("Keep", { sure = false }, emphasis = Emphasis.Outline)
+                ActionButton("Cancel", { sure = false }, emphasis = Emphasis.Outline)
                 ActionButton("Sign out", onSignOut, emphasis = Emphasis.Main)
             } else {
                 ActionButton("Sign out", { sure = true })

@@ -5,11 +5,16 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import io.github.realmrlogan.stablefin.core.Quality
+import io.github.realmrlogan.stablefin.core.Resolution
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** What a decoder has to handle to play a video track. */
-data class VideoNeed(val mime: String, val profile: Int?, val width: Int, val height: Int)
+data class VideoNeed(val mime: String, val profile: Int?, val width: Int, val height: Int, val frameRate: Double? = null)
 
 /** What this device can decode. Kept apart from the rules so that tests can describe any tablet. */
 interface Decoders {
@@ -18,17 +23,48 @@ interface Decoders {
     fun playsAudio(mime: String): Boolean
 }
 
-/** Whether a conversion to HEVC would play here, at the most detail this source can give. */
-fun Decoders.playsHevc(sourceWidth: Int? = null): Boolean = Quality.largestFor(sourceWidth).let {
-    plays(VideoNeed(MediaFormat.MIMETYPE_VIDEO_HEVC, null, it.maxWidth, it.height))
+/** What a conversion may use so that it plays here: nothing above [largest], and HEVC only if it can go as high. */
+data class Limits(val largest: Resolution, val hevc: Boolean) {
+    /** The choices for the resolution. Null is automatic. 360p is only for the smallest files. */
+    val resolutions: List<Resolution?> = listOf(null) + Resolution.entries.filter { it != Resolution.P360 && it >= largest }
+
+    /** Empty when there is nothing to choose. */
+    val codecs: List<VideoCodec> = if (hevc) VideoCodec.entries else emptyList()
+
+    fun codec(wanted: VideoCodec): VideoCodec = if (hevc) wanted else VideoCodec.H264
+
+    /** The nearest choice that is not above [wanted]. */
+    fun keep(wanted: Resolution?): Resolution? = wanted?.let { resolutions.firstOrNull { it != null && it >= wanted } }
+}
+
+/** Limits for one video, or for this device alone if there is no [item]. */
+fun Decoders.limits(item: ItemEntity? = null): Limits {
+    fun plays(mime: String, size: Resolution) = plays(VideoNeed(mime, null, size.maxWidth, size.height, item?.sourceFrameRate))
+    val source = Quality.largestFor(item?.sourceWidth, item?.sourceHeight)
+    val largest = Resolution.entries.firstOrNull { it >= source && plays(MediaFormat.MIMETYPE_VIDEO_AVC, it) } ?: Resolution.P360
+    return Limits(largest, plays(MediaFormat.MIMETYPE_VIDEO_HEVC, largest))
+}
+
+/** One set of choices for several videos. [Limits.largest] is that of the most detailed one. */
+fun Decoders.limits(items: List<ItemEntity>): Limits {
+    if (items.isEmpty()) return limits()
+    val each = items.map { limits(it) }
+    return Limits(each.minOf { it.largest }, each.all { it.hevc })
 }
 
 object DeviceDecoders : Decoders {
     private val decoders by lazy { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder } }
 
-    override fun plays(video: VideoNeed): Boolean {
+    // Asking the system is slow for a whole season, and the answers never change.
+    private val answers = ConcurrentHashMap<VideoNeed, Boolean>()
+
+    override fun plays(video: VideoNeed): Boolean = answers.getOrPut(video) { ask(video) }
+
+    private fun ask(video: VideoNeed): Boolean {
         val format = MediaFormat.createVideoFormat(video.mime, video.width, video.height)
         video.profile?.let { format.setInteger(MediaFormat.KEY_PROFILE, it) }
+        // Decoders state whole numbers, so 59.94 must not count as more than 59.
+        video.frameRate?.let { format.setInteger(MediaFormat.KEY_FRAME_RATE, floor(it).toInt()) }
         return decoders.any { decoder ->
             // A software decoder accepts large videos but cannot keep up with them on a slow tablet.
             val fastEnough = video.width <= SOFTWARE_MAX_WIDTH || !isSoftware(decoder)
@@ -65,11 +101,19 @@ private fun ItemEntity.unplayableVideo(decoders: Decoders): String? {
     // This kind of Dolby Vision has no ordinary picture underneath, so other decoders show wrong colors.
     if (sourceRange == "DOVI") return "Dolby Vision video"
     val mime = VIDEO_MIMES[codec] ?: return "$name video"
-    val deep = (sourceBitDepth ?: 8) > 8
-    val need = VideoNeed(mime, if (deep) TEN_BIT_PROFILES[mime] else null, sourceWidth ?: 1920, sourceHeight ?: 1080)
+    val depth = sourceBitDepth ?: 8
+    // Profiles for editing keep more color or depth than any decoder in a phone or tablet handles.
+    if (depth > 10 || STUDIO_PROFILES.any { it in sourceProfile.orEmpty() }) return "studio-quality $name video"
+    val profile = when {
+        depth > 8 -> TEN_BIT_PROFILES[mime]
+        codec == "mpeg4" && "Advanced" in sourceProfile.orEmpty() -> CodecProfileLevel.MPEG4ProfileAdvancedSimple
+        else -> null
+    }
+    val need = VideoNeed(mime, profile, sourceWidth ?: 1920, sourceHeight ?: 1080, sourceFrameRate)
     if (decoders.plays(need)) return null
     val size = if (need.width > 1920) "4K " else ""
-    return "$size${if (deep) "10-bit " else ""}$name video"
+    val fast = need.frameRate?.takeIf { it > 31 }?.let { "${it.roundToInt()} fps " }.orEmpty()
+    return "$size$fast${if (depth > 8) "10-bit " else ""}$name video"
 }
 
 /** One track in the wanted language is enough, because the player picks a track it can play. */
@@ -96,6 +140,9 @@ private val VIDEO_MIMES = mapOf(
     "mpeg4" to MediaFormat.MIMETYPE_VIDEO_MPEG4,
     "mpeg2video" to MediaFormat.MIMETYPE_VIDEO_MPEG2,
 )
+
+/** Parts of the names that the server gives to these profiles. */
+private val STUDIO_PROFILES = listOf("4:2:2", "4:4:4", "Rext", "Profile 1", "Profile 3", "Professional")
 
 private val TEN_BIT_PROFILES = mapOf(
     MediaFormat.MIMETYPE_VIDEO_AVC to CodecProfileLevel.AVCProfileHigh10,

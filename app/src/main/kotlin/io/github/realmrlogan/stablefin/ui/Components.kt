@@ -255,7 +255,7 @@ fun MarkBadge(mark: Mark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
         Mark.Problem -> Box(
             modifier.size(size).clip(RoundedCornerShape(6.dp)).background(Tide.Flare),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Alert, "Problem with this download", Modifier.size(size * 0.65f), tint = Tide.OnFlare) }
+        ) { Icon(Icons.Alert, "Download failed", Modifier.size(size * 0.65f), tint = Tide.OnFlare) }
     }
 }
 
@@ -277,15 +277,15 @@ fun PosterArt(itemId: String, tag: String?, title: String, modifier: Modifier = 
 
 /** "Up to 2.0 GB" in large figures, with buttons that change it. The buttons move below when the text is large. */
 @Composable
-fun SizeStepper(text: String, figures: TextStyle, unit: TextStyle, onSmaller: () -> Unit, onLarger: () -> Unit, modifier: Modifier = Modifier) {
+fun SizeStepper(text: String, figures: TextStyle, unit: TextStyle, onSmaller: () -> Unit, onLarger: () -> Unit, exact: Boolean) {
     FlowRow(
-        modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Words("Up to", Type.Row, Modifier.alignByBaseline(), color = Tide.Mist, maxLines = 1)
+            if (!exact) Words("Up to", Type.Row, Modifier.alignByBaseline(), color = Tide.Mist, maxLines = 1)
             Words(text.substringBefore(' '), figures, Modifier.alignByBaseline(), maxLines = 1)
             Words(text.substringAfter(' '), unit, Modifier.alignByBaseline(), maxLines = 1)
         }
@@ -314,10 +314,10 @@ fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(
 fun Rule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.5.dp).background(Tide.Deck))
 
 @Composable
-fun Hint(title: String, detail: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+fun Hint(title: String, detail: String?, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Column(modifier.padding(vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Words(title, Type.Panel)
-        Words(detail, Type.Reading, Modifier.widthIn(max = 520.dp), color = Tide.Mist)
+        if (detail != null) Words(detail, Type.Reading, Modifier.widthIn(max = 520.dp), color = Tide.Mist)
         action()
     }
 }

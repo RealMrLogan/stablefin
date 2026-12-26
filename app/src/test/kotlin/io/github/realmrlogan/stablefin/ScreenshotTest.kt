@@ -32,6 +32,7 @@ import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.data.TrackKind
 import io.github.realmrlogan.stablefin.download.Volume
+import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.usualChoice
 import io.github.realmrlogan.stablefin.ui.*
 import java.io.File
@@ -107,19 +108,15 @@ abstract class Screens(private val shape: String) {
     }
 
     @Test fun detail() = shoot("Detail", Tab.Library) {
-        DetailContent(DetailState(charade, null, Settings().usualChoice(charade), true), {}, {}, {}, {}, {})
+        DetailContent(DetailState(charade, null, Settings().usualChoice(charade, SimpleTablet), true), {}, {}, {}, {}, {})
     }
 
     @Test fun chooseSize() = choose()
 
-    protected fun choose() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet), {}, {}, {}, {}) }
+    protected fun choose() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes[0], SimpleTablet), {}, {}, {}) }
 
-    @Test fun chooseQuality() = shoot("DownloadQuality") {
-        ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet).copy(by = ChooseBy.Quality), {}, {}, {}, {})
-    }
-
-    @Test fun chooseConvertedOriginal() = shoot("DownloadConvertedOriginal") {
-        ChooseContent(chooseState(charade.copy(sourceCodec = "vc1"), Settings(), volumes, SimpleTablet).copy(by = ChooseBy.Original), {}, {}, {}, {})
+    @Test fun chooseOriginal() = shoot("DownloadOriginal") {
+        ChooseContent(chooseState(charade, Settings(), volumes[0], SimpleTablet).copy(bytes = 14_200_000_000), {}, {}, {})
     }
 
     @Test fun season() = shoot("Season") {
@@ -149,7 +146,7 @@ abstract class Screens(private val shape: String) {
         DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 1, {}, QueueActions())
     }
 
-    private val facts = SettingsFacts("http://192.168.1.20:8096", hasCard = true, offersHevc = true)
+    private val facts = SettingsFacts("http://192.168.1.20:8096", hasCard = true, hasMobileData = false, SimpleTablet.limits(), 32_000_000_000)
 
     @Test fun settings() = shoot("Settings", Tab.Settings) { SettingsContent(Settings(), facts, null, {}, {}, {}) }
 
@@ -170,12 +167,12 @@ class ScreenshotTest : Screens("")
 @Config(application = TestApp::class, qualifiers = "w390dp-h820dp-port-xhdpi")
 class PhoneScreenshotTest : Screens("Phone") {
     @Test fun settingsSection() = shoot("SettingsDownloads", Tab.Settings) {
-        SettingsContent(Settings(), SettingsFacts("http://192.168.1.20:8096", hasCard = false, offersHevc = true), SettingsSection.Downloads, {}, {}, {})
+        SettingsContent(Settings(), SettingsFacts("http://192.168.1.20:8096", hasCard = false, hasMobileData = true, SimpleTablet.limits(), 128_000_000_000), SettingsSection.Downloads, {}, {}, {})
     }
 
     @Test fun downloadButtonIsAlwaysInView() {
         choose()
-        rule.onNodeWithText("Download up to", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("free after download", substring = true).assertIsDisplayed()
     }
 
     @Test fun selectingReplacesTheNavigation() {
@@ -184,7 +181,7 @@ class PhoneScreenshotTest : Screens("Phone") {
         rule.onNodeWithText("Nosferatu").performClick()
         rule.onNodeWithText("Remove 1.6 GB").assertIsDisplayed()
         rule.onNodeWithText("Search").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Clear the selection").performClick()
+        rule.onNodeWithContentDescription("Clear selection").performClick()
         rule.onNodeWithText("Search").assertIsDisplayed()
     }
 
@@ -209,7 +206,7 @@ class PhoneScreenshotTest : Screens("Phone") {
 class LargeTextScreenshotTest : Screens("LargeText") {
     @Test fun downloadButtonCanBeReached() {
         choose()
-        rule.onNodeWithText("Download up to", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("free after download", substring = true).performScrollTo().assertIsDisplayed()
     }
 }
 

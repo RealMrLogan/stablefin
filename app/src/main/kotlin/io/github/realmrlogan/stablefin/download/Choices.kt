@@ -1,6 +1,7 @@
 package io.github.realmrlogan.stablefin.download
 
 import io.github.realmrlogan.stablefin.core.Quality
+import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.core.VideoCodec
@@ -43,14 +44,34 @@ fun ItemEntity.subtitleIn(language: String?): Track? =
 fun Settings.usualBytes(runtimeTicks: Long): Long =
     (megabytesPerHour * 1_000_000.0 * runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
 
-/** The choice the app starts from, following the download rules in settings. */
-fun Settings.usualChoice(item: ItemEntity): DownloadChoice {
-    val range = Quality.sizeRange(item.runtimeTicks, item.sourceBytes)
-    val bytes = usualBytes(item.runtimeTicks).coerceIn(range)
-    return DownloadChoice(
-        spec = if (item.runtimeTicks > 0) Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth, keepResolution, codec) else null,
-        audio = item.defaultAudio(audioLanguage),
-        subtitle = item.subtitleIn(subtitleLanguage),
-        onCard = saveToCard,
-    )
+/**
+ * Whether these choices leave the original file as it is. The details must be known, because a file that turns out not
+ * to play is of no use offline.
+ */
+fun ItemEntity.canCopy(decoders: Decoders, keep: Resolution?, audio: Track?, subtitle: Track?): Boolean =
+    keep == null && subtitle == null && audio == defaultAudio(null) &&
+        sourceBytes != null && sourceCodec != null && unplayablePart(decoders, null) == null
+
+/** The download that comes closest to [bytes]: a conversion, or the original where it fits and plays here. */
+fun ItemEntity.choose(
+    bytes: Long,
+    keep: Resolution?,
+    codec: VideoCodec,
+    audio: Track?,
+    subtitle: Track?,
+    onCard: Boolean,
+    decoders: Decoders,
+): DownloadChoice {
+    val original = DownloadChoice(null, audio, subtitle, onCard)
+    // Without a running time the server cannot convert.
+    if (runtimeTicks <= 0) return original
+    if (bytes >= (sourceBytes ?: Long.MAX_VALUE) && canCopy(decoders, keep, audio, subtitle)) return original
+    val limits = decoders.limits(this)
+    val size = bytes.coerceIn(Quality.sizeRange(runtimeTicks, sourceBytes))
+    return original.copy(spec = Quality.forTargetSize(size, runtimeTicks, limits.largest, keep, limits.codec(codec)))
 }
+
+/** The choice the app starts from, following the download rules in settings. */
+fun Settings.usualChoice(item: ItemEntity, decoders: Decoders): DownloadChoice = item.choose(
+    usualBytes(item.runtimeTicks), keepResolution, codec, item.defaultAudio(audioLanguage), item.subtitleIn(subtitleLanguage), saveToCard, decoders,
+)

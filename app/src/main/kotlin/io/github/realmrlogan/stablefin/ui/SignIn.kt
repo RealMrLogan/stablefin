@@ -72,7 +72,7 @@ class SignInModel(private val graph: Graph) : ViewModel() {
     private fun attempt(server: String, block: suspend (JellyfinClient) -> AuthResult) {
         val url = JellyfinClient.normalizeServerUrl(server)
         if (url == null) {
-            _state.value = SignInState(error = "Enter your server's address, such as http://192.168.1.20:8096")
+            _state.value = SignInState(error = "Enter the server address. Example: http://192.168.1.20:8096")
             return
         }
         job?.cancel()
@@ -85,15 +85,15 @@ class SignInModel(private val graph: Graph) : ViewModel() {
             } catch (e: HttpException) {
                 _state.value = SignInState(
                     error = when {
-                        _state.value.code != null -> "The code expired. Ask for a new one."
-                        e.isDenied -> "That username and password did not work, or Quick Connect is turned off."
-                        else -> "The server answered with an error (${e.code}). Check the address."
+                        _state.value.code != null -> "The code expired. Request a new code."
+                        e.isDenied -> "Sign-in failed. Check the username and password. Quick Connect must be enabled on the server to use a code."
+                        else -> "Server error ${e.code}. Check the address."
                     },
                 )
             } catch (_: IOException) {
-                _state.value = SignInState(error = "Could not reach the server. Check the address and your Wi-Fi.")
+                _state.value = SignInState(error = "Cannot connect to the server. Check the address and the network connection.")
             } catch (_: SerializationException) {
-                _state.value = SignInState(error = "That address is not a Jellyfin server.")
+                _state.value = SignInState(error = "No Jellyfin server found at this address.")
             }
         }
     }
@@ -124,10 +124,10 @@ fun SignInContent(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Words("Stablefin", Type.Hero)
-            Words("Your Jellyfin library, ready without a connection.", Type.Reading, color = Tide.Mist)
+            Words("Watch your Jellyfin library offline.", Type.Reading, color = Tide.Mist)
             if (state.code != null) {
                 Words(state.code, Type.Size)
-                Words("Enter this code in Jellyfin on a device where you are signed in, under Quick Connect.", Type.Reading)
+                Words("On a signed-in device, open Quick Connect in Jellyfin and enter this code.", Type.Reading)
                 ActionButton("Cancel", onCancel, Modifier.fillMaxWidth(), Emphasis.Outline, height = Tide.MainActionHeight)
             } else {
                 Field("Server address", server, { server = it }, KeyboardType.Uri)
@@ -153,7 +153,7 @@ fun SignInContent(
                     height = Tide.MainActionHeight,
                 )
                 ActionButton(
-                    "Use a Quick Connect code",
+                    "Use Quick Connect",
                     { onQuickConnect(server) },
                     Modifier.fillMaxWidth(),
                     Emphasis.Outline,

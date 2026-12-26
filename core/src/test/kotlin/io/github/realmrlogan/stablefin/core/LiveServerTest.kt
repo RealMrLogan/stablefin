@@ -42,7 +42,7 @@ class LiveServerTest {
         val source = item.mediaSources.first()
         val subtitle = source.mediaStreams.firstOrNull { it.isTextSubtitleStream }?.index
         val runtime = item.runTimeTicks!!
-        val spec = Quality.forTargetSize(20_000_000, runtime, 1920)
+        val spec = Quality.forTargetSize(20_000_000, runtime)
         val request = DownloadRequest.Converted(item.id, spec, TrackChoice(source.defaultAudioStreamIndex, subtitle))
         val folder = temp.newFolder()
 
@@ -66,7 +66,7 @@ class LiveServerTest {
         val items = client.items(listOf("Movie"), 0, 50).items.map { client.item(it.id)!! }
         val item = items.first { it.mediaSources.first().mediaStreams.any { stream -> stream.width == 1920 } }
         for (codec in VideoCodec.entries) {
-            val spec = Quality.forBitrate(1_000_000, 1920, Resolution.P1080, codec)
+            val spec = Quality.forBitrate(1_000_000, keep = Resolution.P1080, codec = codec)
             val folder = temp.newFolder()
             val made = CompletableDeferred<Unit>()
             val job = launch { Downloader(client).download(DownloadRequest.Converted(item.id, spec), folder) { made.complete(Unit) } }

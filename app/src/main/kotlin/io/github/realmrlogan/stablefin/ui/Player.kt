@@ -70,7 +70,9 @@ import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.PlayerKind
+import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.defaultAudio
+import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.thisDevice
 import java.io.File
 import java.io.IOException
@@ -125,13 +127,13 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
             override fun onEvents(player: Player, events: Player.Events) = publish()
 
             override fun onPlayerError(error: PlaybackException) {
-                _state.value = _state.value.copy(
-                    error = if (_state.value.local) {
-                        "This $thisDevice cannot play the file. Download it again by size or quality to convert it."
-                    } else {
-                        "The stream stopped. Check your connection."
-                    },
-                )
+                if (_state.value.local) playConverted() else fail("Streaming stopped. Check the network connection.")
+            }
+
+            // Without this, a video with an unknown format would play as sound over a black screen, or in silence.
+            override fun onTracksChanged(tracks: Tracks) {
+                val missing = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it) }
+                if (missing && _state.value.local) playConverted()
             }
         })
         viewModelScope.launch { open() }
@@ -144,14 +146,14 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
     }
 
     private suspend fun open() {
-        val item = graph.db.items().get(id) ?: return fail("This video is no longer in the library.")
+        val item = graph.db.items().get(id) ?: return fail("This video is not in the library.")
         val download = graph.db.downloads().get(id)?.takeIf { it.state == DownloadState.Done }
         runtimeTicks = item.runtimeTicks
         val media = if (download != null) localMedia(download) else stream(item)
         _state.value = _state.value.copy(
             title = item.fullTitle,
             local = download != null,
-            source = download?.let { "Playing from ${Format.place(it)}, ${it.qualityLabel}" } ?: "Streaming from your server",
+            source = download?.let { "Playing from ${Format.place(it)}, ${it.qualityLabel}" } ?: STREAMING,
         )
         if (media == null) return
         player.setMediaItem(media, item.positionTicks / TICKS_PER_MS)
@@ -159,10 +161,25 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
         player.prepare()
     }
 
+    /** Replaces a file this device cannot play with a converted stream, from the same position. */
+    private fun playConverted() {
+        val position = player.currentPosition
+        player.stop()
+        _state.value = _state.value.copy(local = false, source = STREAMING, buffering = true)
+        viewModelScope.launch {
+            val item = graph.db.items().get(id)
+            if (item == null || !graph.online.value) {
+                return@launch fail("This $thisDevice cannot play this file. Connect to your server to stream a converted copy.")
+            }
+            player.setMediaItem(stream(item) ?: return@launch, position)
+            player.prepare()
+        }
+    }
+
     private fun localMedia(download: DownloadEntity): MediaItem? {
         val file = download.mediaFile?.let(::File)?.takeIf { it.isFile }
         if (file == null) {
-            fail(if (download.onCard) "The file is missing. Is the microSD card in the $thisDevice?" else "The file is missing. Download it again.")
+            fail(if (download.onCard) "File not found. Insert the microSD card." else "File not found. Download it again.")
             return null
         }
         val subtitles = download.subtitleFile?.let { path ->
@@ -181,13 +198,13 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
     private suspend fun stream(item: ItemEntity): MediaItem? {
         val client = graph.client.value ?: return null
         return try {
-            val spec = Quality.forBitrate(STREAM_BITRATE, item.sourceWidth)
+            val spec = Quality.forBitrate(STREAM_BITRATE, DeviceDecoders.limits(item).largest)
             val audio = item.defaultAudio(graph.settings.settings.value.audioLanguage)?.index
             val started = client.startTranscode(item.id, spec, TrackChoice(audio))
             streamSession = started.playSessionId
             MediaItem.Builder().setUri(started.playlistUrl.toString()).setMimeType(MimeTypes.APPLICATION_M3U8).build()
         } catch (e: IOException) {
-            fail("Could not start the stream. Check your connection.")
+            fail("Cannot start streaming. Check the network connection.")
             null
         }
     }
@@ -252,6 +269,7 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
     private companion object {
         const val SAVE_EVERY_MS = 10_000L
         const val STREAM_BITRATE = 4_000_000
+        const val STREAMING = "Streaming from your server"
     }
 }
 

@@ -5,6 +5,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QualityTest {
+    @Test
+    fun `4 to 3 and tall videos keep their lines where they can`() {
+        assertEquals(Resolution.P480, Quality.largestFor(640, 480))
+        assertEquals(Resolution.P720, Quality.largestFor(720, 576))
+        assertEquals(Resolution.P1080, Quality.largestFor(1440, 1080))
+        assertEquals(Resolution.P1080, Quality.largestFor(1080, 1920))
+        assertEquals(Resolution.P1080, Quality.largestFor(null, null))
+    }
+
     private val twoHours = 2 * 3600 * TICKS_PER_SECOND
 
     @Test
@@ -25,15 +34,15 @@ class QualityTest {
 
     @Test
     fun `never scales up`() {
-        assertEquals(Resolution.P720, Quality.resolutionFor(8_000_000, sourceWidth = 1280))
-        assertEquals(Resolution.P480, Quality.resolutionFor(8_000_000, sourceWidth = 720))
-        assertEquals(Resolution.P1080, Quality.resolutionFor(8_000_000, sourceWidth = 3840))
+        assertEquals(Resolution.P720, Quality.resolutionFor(8_000_000, Quality.largestFor(1280, 720)))
+        assertEquals(Resolution.P480, Quality.resolutionFor(8_000_000, Quality.largestFor(720, 480)))
+        assertEquals(Resolution.P1080, Quality.resolutionFor(8_000_000, Quality.largestFor(3840, 2160)))
     }
 
     @Test
     fun `a kept resolution ignores the bitrate but not the source`() {
         assertEquals(Resolution.P1080, Quality.forBitrate(500_000, keep = Resolution.P1080).resolution)
-        assertEquals(Resolution.P720, Quality.forBitrate(500_000, sourceWidth = 1280, keep = Resolution.P1080).resolution)
+        assertEquals(Resolution.P720, Quality.forBitrate(500_000, largest = Resolution.P720, keep = Resolution.P1080).resolution)
         assertEquals(Resolution.P480, Quality.forBitrate(8_000_000, keep = Resolution.P480).resolution)
         assertEquals(Quality.forBitrate(1_500_000).totalBitrate, Quality.forBitrate(1_500_000, keep = Resolution.P1080).totalBitrate)
     }

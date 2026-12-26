@@ -23,7 +23,7 @@ import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
-import io.github.realmrlogan.stablefin.download.thisDevice
+import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.usualChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,7 +76,7 @@ class LibraryModel(private val graph: Graph) : ViewModel() {
                 val rules = graph.settings.settings.value
                 val picks = ids.mapNotNull { id ->
                     graph.library.refreshItem(id)
-                    graph.db.items().get(id)?.let { it to rules.usualChoice(it) }
+                    graph.db.items().get(id)?.let { it to rules.usualChoice(it, DeviceDecoders) }
                 }
                 graph.downloads.enqueue(picks)
             }
@@ -152,26 +152,26 @@ fun LibraryContent(
             val chosen = filter.selected
             if (chosen != null) {
                 ActionButton(
-                    if (chosen.isEmpty()) "Pick movies" else "Download ${chosen.size}",
+                    if (chosen.isEmpty()) "Select movies" else "Download ${chosen.size}",
                     onDownload,
                     emphasis = Emphasis.Main,
                     icon = Icons.Download,
                     enabled = chosen.isNotEmpty(),
                 )
                 ActionButton("Cancel", { onChange { it.copy(selected = null) } }, emphasis = Emphasis.Outline)
-                Words("Each one at your usual size", Type.Body, color = Tide.Mist)
+                Words("Uses your default file size", Type.Body, color = Tide.Mist)
             } else {
-                Chip("Not on $thisDevice", filter.notOnTablet) { onChange { it.copy(notOnTablet = !it.notOnTablet) } }
+                Chip("Not downloaded", filter.notOnTablet) { onChange { it.copy(notOnTablet = !it.notOnTablet) } }
                 Chip("Unwatched", filter.unwatched) { onChange { it.copy(unwatched = !it.unwatched) } }
                 ActionButton(if (filter.byYear) "Sort: newest" else "Sort: title", { onChange { it.copy(byYear = !it.byYear) } })
-                if (!filter.shows) ActionButton("Select several", { onChange { it.copy(selected = emptySet()) } })
+                if (!filter.shows) ActionButton("Select", { onChange { it.copy(selected = emptySet()) } })
             }
         }
         if (state.cells.isEmpty()) {
             val (title, detail) = when {
-                state.isEmpty && state.syncing -> "Loading your library" to "This happens once. After that it opens without a connection."
-                state.isEmpty -> "Nothing here yet" to "Connect to your server to load the library."
-                else -> "No matches" to "Turn off a filter to see more."
+                state.isEmpty && state.syncing -> "Loading library" to null
+                state.isEmpty -> "No videos" to "Connect to your server to load the library."
+                else -> "No matches" to "Turn off a filter to show more videos."
             }
             Hint(title, detail, Modifier.padding(horizontal = margin))
         } else {

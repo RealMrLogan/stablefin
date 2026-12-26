@@ -54,13 +54,13 @@ fun SearchScreen(model: SearchModel, onOpen: (PosterCell) -> Unit) {
         AppTextField(
             text,
             { model.text.value = it },
-            "Title of a movie or show",
+            "Movie or show title",
             KeyboardType.Text,
             { focus.clearFocus() },
             Modifier.fillMaxWidth().padding(horizontal = window.margin),
         )
         if (text.isNotBlank() && results.isEmpty()) {
-            Hint("No matches", "Search looks at the titles of movies and shows.", Modifier.padding(horizontal = window.margin))
+            Hint("No matches", "Enter a movie or show title.", Modifier.padding(horizontal = window.margin))
         } else {
             PosterGrid(results, onOpen, Modifier.weight(1f), PaddingValues(horizontal = window.margin, vertical = 8.dp))
         }
