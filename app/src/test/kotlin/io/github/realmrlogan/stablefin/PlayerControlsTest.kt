@@ -78,7 +78,8 @@ class PlayerControlsTest {
         settle(5_000)
         compose.onNodeWithText("Unlock").assertDoesNotExist()
 
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
         settle()
         assertFalse("Back must not leave a locked player", compose.activity.isFinishing)
         compose.onNodeWithText("Unlock").performClick()
