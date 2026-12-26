@@ -1,0 +1,364 @@
+package io.github.realmrlogan.stablefin.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import io.github.realmrlogan.stablefin.data.DownloadState
+
+private val control = RoundedCornerShape(Tide.ControlRadius)
+
+@Composable
+fun Words(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Tide.Foam,
+    maxLines: Int = Int.MAX_VALUE,
+) = Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+enum class Emphasis(val fill: Color, val ink: Color, val outline: Color? = null) {
+    Main(Tide.Buoy, Tide.OnBuoy),
+    Quiet(Tide.Deck, Tide.Foam),
+    Outline(Color.Transparent, Tide.Foam, Tide.Rope),
+    Chosen(Tide.Foam, Tide.Deep),
+}
+
+@Composable
+fun ActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    emphasis: Emphasis = Emphasis.Quiet,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    height: Dp = Tide.ControlHeight,
+) {
+    val fill = if (enabled) emphasis.fill else Tide.Hull
+    val ink = if (enabled) emphasis.ink else Tide.Mist
+    Row(
+        modifier
+            .height(height)
+            .clip(control)
+            .background(fill)
+            .then(emphasis.outline?.let { Modifier.border(1.5.dp, it, control) } ?: Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink)
+        Words(label, Type.Button, color = ink, maxLines = 1)
+    }
+}
+
+@Composable
+fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    Box(
+        modifier.size(size).clip(control).background(Tide.Deck).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, Modifier.size(24.dp), tint = Tide.Foam)
+    }
+}
+
+/** Two or three choices side by side. */
+@Composable
+fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, stretch: Boolean = false) {
+    Row(modifier.clip(RoundedCornerShape(9.dp)).background(Tide.Hull).padding(3.dp).selectableGroup()) {
+        options.forEachIndexed { index, label ->
+            val on = index == selected
+            Box(
+                (if (stretch) Modifier.weight(1f) else Modifier)
+                    .height(Tide.ControlHeight)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (on) Tide.Foam else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(index) }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Words(label, Type.Strong, color = if (on) Tide.Deep else Tide.Foam, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A labelled list of choices that opens in place. */
+@Composable
+fun <T> Picker(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (title != null) Words(title, Type.Label, color = Tide.Mist)
+        Box {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(Tide.ControlHeight)
+                    .clip(control)
+                    .background(Tide.Hull)
+                    .border(1.5.dp, Tide.Rope, control)
+                    .clickable(role = Role.DropdownList, onClickLabel = title) { open = true }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Words(label(selected), Type.Strong, Modifier.weight(1f), maxLines = 1)
+                Icon(Icons.Down, null, Modifier.size(20.dp), tint = Tide.Foam)
+            }
+            DropdownMenu(open, { open = false }, containerColor = Tide.Deck, shadowElevation = 0.dp) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Words(label(option), Type.Strong, color = if (option == selected) Tide.Buoy else Tide.Foam) },
+                        onClick = {
+                            open = false
+                            onSelect(option)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.dp, color: Color = Tide.Buoy, track: Color = Tide.Rope) {
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val round = CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = round)
+        val width = size.width * fraction.coerceIn(0f, 1f)
+        if (width > 0) drawRoundRect(color, size = Size(width.coerceAtLeast(size.height), size.height), cornerRadius = round)
+    }
+}
+
+@Composable
+fun CheckSquare(checked: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier.size(26.dp).clip(shape).background(if (checked) Tide.Buoy else Color.Transparent)
+            .border(2.dp, if (checked) Tide.Buoy else Tide.Rope, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) Icon(Icons.Check, null, Modifier.size(20.dp), tint = Tide.OnBuoy)
+    }
+}
+
+/** What a poster says about its download. Nothing is shown for videos that are only on the server. */
+sealed interface Mark {
+    data object OnTablet : Mark
+
+    data class PartOfShow(val have: Int, val total: Int?) : Mark
+
+    data class Downloading(val fraction: Float) : Mark
+
+    data object Problem : Mark
+}
+
+fun markOf(state: DownloadState, fraction: Float): Mark = when (state) {
+    DownloadState.Done -> Mark.OnTablet
+    DownloadState.Failed -> Mark.Problem
+    else -> Mark.Downloading(fraction)
+}
+
+@Composable
+fun MarkBadge(mark: Mark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
+    when (mark) {
+        Mark.OnTablet -> Box(
+            modifier.size(size).clip(CircleShape).background(Tide.Harbor),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Check, "On this tablet", Modifier.size(size * 0.65f), tint = Tide.OnHarbor) }
+
+        is Mark.PartOfShow -> Box(
+            modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Tide.Harbor).padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Words(if (mark.total == null) "${mark.have}" else "${mark.have} of ${mark.total}", Type.Small, color = Tide.OnHarbor)
+        }
+
+        is Mark.Downloading -> Canvas(
+            modifier.size(size).semantics { contentDescription = "Downloading, ${(mark.fraction * 100).toInt()} percent" },
+        ) {
+            drawCircle(Tide.Deep)
+            val inset = this.size.width * 0.2f
+            val area = Size(this.size.width - inset * 2, this.size.height - inset * 2)
+            val at = Offset(inset, inset)
+            val stroke = Stroke(3.dp.toPx())
+            drawArc(Tide.Rope, 0f, 360f, false, at, area, style = stroke)
+            drawArc(Tide.Buoy, -90f, 360f * mark.fraction, false, at, area, style = stroke)
+        }
+
+        Mark.Problem -> Box(
+            modifier.size(size).clip(RoundedCornerShape(6.dp)).background(Tide.Flare),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Alert, "Problem with this download", Modifier.size(size * 0.65f), tint = Tide.OnFlare) }
+    }
+}
+
+/** Shows the title until the picture arrives, or for good when there is none. */
+@Composable
+fun PosterArt(itemId: String, tag: String?, title: String, modifier: Modifier = Modifier, large: Boolean = false) {
+    Box(modifier.clip(RoundedCornerShape(Tide.PosterRadius)).background(Tide.Deck)) {
+        var missing = tag == null
+        if (tag != null) {
+            val size = if (large) PosterImage.Size.Large else PosterImage.Size.Small
+            val painter = rememberAsyncImagePainter(remember(itemId, tag, size) { PosterImage(itemId, tag, size) })
+            val state by painter.state.collectAsState()
+            missing = state is AsyncImagePainter.State.Error
+            Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        if (missing) Words(title, if (large) Type.Feature else Type.Section, Modifier.padding(10.dp), color = Tide.Mist, maxLines = 5)
+    }
+}
+
+/** A labelled value, stacked. */
+@Composable
+fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Words(label, Type.Small, color = Tide.Mist)
+        Words(value, Type.Strong, maxLines = 2)
+    }
+}
+
+@Composable
+fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(20.dp), content: @Composable () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Hull).padding(padding)) { content() }
+}
+
+@Composable
+fun Rule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.5.dp).background(Tide.Deck))
+
+@Composable
+fun Hint(title: String, detail: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    Column(modifier.padding(vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Words(title, Type.Panel)
+        Words(detail, Type.Reading, Modifier.width(520.dp), color = Tide.Mist)
+        action()
+    }
+}
+
+/** Two parts of one bar: what this app uses, then everything else. */
+@Composable
+fun StorageBar(mine: Float, others: Float, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp)).background(Tide.Deck)) {
+        if (mine > 0) Box(Modifier.weight(mine.coerceAtLeast(0.005f)).fillMaxHeight().background(Tide.Harbor))
+        if (others > 0) Box(Modifier.weight(others).fillMaxHeight().background(Tide.Mist))
+        val rest = 1f - mine - others
+        if (rest > 0) Box(Modifier.weight(rest).fillMaxHeight())
+    }
+}
+
+fun Modifier.semanticsLabel(label: String): Modifier = semantics { contentDescription = label }
+
+/** A flat slider. Tap or drag anywhere on it; screen readers can step it. */
+@Composable
+fun FlatSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    description: String,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onDone: () -> Unit = {},
+) {
+    val change by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    val span = (range.endInclusive - range.start).coerceAtLeast(Float.MIN_VALUE)
+    val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .semantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(range), range)
+                setProgress { target ->
+                    change(target.coerceIn(range))
+                    done()
+                    true
+                }
+            }
+            .pointerInput(range) {
+                val radius = THUMB.toPx()
+                fun at(x: Float) = range.start + span * ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    change(at(down.position.x))
+                    down.consume()
+                    horizontalDrag(down.id) {
+                        change(at(it.position.x))
+                        it.consume()
+                    }
+                    done()
+                }
+            },
+    ) {
+        val radius = THUMB.toPx()
+        val line = 8.dp.toPx()
+        val round = CornerRadius(line / 2)
+        val top = (size.height - line) / 2
+        val x = radius + (size.width - radius * 2) * fraction
+        drawRoundRect(Tide.Rope, Offset(0f, top), Size(size.width, line), round)
+        drawRoundRect(Tide.Buoy, Offset(0f, top), Size(x, line), round)
+        drawCircle(Tide.Buoy, radius, Offset(x, size.height / 2))
+    }
+}
+
+private val THUMB = 14.dp

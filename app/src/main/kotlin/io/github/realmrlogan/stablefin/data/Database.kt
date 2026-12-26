@@ -1,0 +1,249 @@
+package io.github.realmrlogan.stablefin.data
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.TypeConverters
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+enum class ItemType { Movie, Series, Episode }
+
+/** One video or show from the server, kept so the library opens without a connection. */
+@Entity(
+    tableName = "items",
+    indices = [Index("type", "sortName"), Index("seriesId"), Index("dirtyAt")],
+)
+data class ItemEntity(
+    @PrimaryKey val id: String,
+    val type: ItemType,
+    val name: String,
+    val sortName: String,
+    val year: Int? = null,
+    val runtimeTicks: Long = 0,
+    val overview: String? = null,
+    val genres: String = "",
+    val seriesId: String? = null,
+    val seriesName: String? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val imageTag: String? = null,
+    val dateCreated: String = "",
+    // Filled when the details are opened.
+    val sourceBytes: Long? = null,
+    val sourceBitrate: Long? = null,
+    val sourceWidth: Int? = null,
+    val sourceHeight: Int? = null,
+    val sourceCodec: String? = null,
+    val container: String? = null,
+    val tracks: List<Track> = emptyList(),
+    // Watch state.
+    val positionTicks: Long = 0,
+    val played: Boolean = false,
+    val lastPlayedAt: Long = 0,
+    /** When the watch state changed here and has not reached the server yet. */
+    val dirtyAt: Long? = null,
+)
+
+/** The columns a poster needs. Scrolling never loads overviews or track lists. */
+data class Poster(
+    val id: String,
+    val type: ItemType,
+    val name: String,
+    val year: Int?,
+    val runtimeTicks: Long,
+    val seriesId: String?,
+    val seriesName: String?,
+    val season: Int?,
+    val episode: Int?,
+    val imageTag: String?,
+    val positionTicks: Long,
+    val played: Boolean,
+    val lastPlayedAt: Long,
+)
+
+enum class DownloadState { Queued, Running, Paused, Failed, Done }
+
+enum class DownloadKind { Converted, Original }
+
+@Entity(tableName = "downloads", indices = [Index("state", "position")])
+data class DownloadEntity(
+    @PrimaryKey val itemId: String,
+    val state: DownloadState,
+    val position: Long,
+    val kind: DownloadKind,
+    val videoBitrate: Int = 0,
+    val audioBitrate: Int = 0,
+    val resolution: String = "",
+    val qualityLabel: String,
+    val audioIndex: Int? = null,
+    val audioLabel: String? = null,
+    val subtitleIndex: Int? = null,
+    val subtitleLabel: String? = null,
+    val extension: String = "",
+    val folder: String,
+    val onCard: Boolean,
+    val expectedBytes: Long,
+    val bytes: Long = 0,
+    val fraction: Float = 0f,
+    val speed: Float? = null,
+    val remainingMs: Long? = null,
+    val error: String? = null,
+    val mediaFile: String? = null,
+    val subtitleFile: String? = null,
+)
+
+data class DownloadWithItem(@Embedded val download: DownloadEntity, @Embedded(prefix = "i_") val item: Poster)
+
+data class DownloadMark(val itemId: String, val seriesId: String?, val state: DownloadState, val fraction: Float)
+
+private const val POSTER =
+    "id, type, name, year, runtimeTicks, seriesId, seriesName, season, episode, imageTag, positionTicks, played, lastPlayedAt"
+
+private const val JOINED = """
+    SELECT d.*, i.id AS i_id, i.type AS i_type, i.name AS i_name, i.year AS i_year, i.runtimeTicks AS i_runtimeTicks,
+    i.seriesId AS i_seriesId, i.seriesName AS i_seriesName, i.season AS i_season, i.episode AS i_episode,
+    i.imageTag AS i_imageTag, i.positionTicks AS i_positionTicks, i.played AS i_played, i.lastPlayedAt AS i_lastPlayedAt
+    FROM downloads d JOIN items i ON i.id = d.itemId
+"""
+
+@Dao
+interface ItemDao {
+    @Query("SELECT $POSTER FROM items WHERE type = :type ORDER BY sortName COLLATE NOCASE")
+    fun posters(type: ItemType): Flow<List<Poster>>
+
+    @Query(
+        """SELECT $POSTER FROM items WHERE type != 'Episode' AND name LIKE '%' || :text || '%' ESCAPE '\'
+        ORDER BY name LIKE :text || '%' ESCAPE '\' DESC, sortName COLLATE NOCASE LIMIT 60""",
+    )
+    suspend fun search(text: String): List<Poster>
+
+    @Query("SELECT * FROM items WHERE id = :id")
+    fun observe(id: String): Flow<ItemEntity?>
+
+    @Query("SELECT * FROM items WHERE id = :id")
+    suspend fun get(id: String): ItemEntity?
+
+    @Query("SELECT * FROM items WHERE id IN (:ids)")
+    suspend fun getAll(ids: List<String>): List<ItemEntity>
+
+    @Query("SELECT * FROM items WHERE type = 'Episode' AND seriesId = :seriesId ORDER BY season, episode")
+    fun episodes(seriesId: String): Flow<List<ItemEntity>>
+
+    @Upsert
+    suspend fun upsert(items: List<ItemEntity>)
+
+    @Query("SELECT id FROM items WHERE type = :type")
+    suspend fun ids(type: ItemType): List<String>
+
+    @Query("SELECT id FROM items WHERE type = 'Episode' AND seriesId = :seriesId")
+    suspend fun episodeIds(seriesId: String): List<String>
+
+    /** Downloaded videos stay, even when the server no longer has them. */
+    @Query(
+        """DELETE FROM items WHERE id IN (:ids) AND id NOT IN (SELECT itemId FROM downloads)
+        AND id NOT IN (SELECT i.seriesId FROM items i JOIN downloads d ON d.itemId = i.id WHERE i.seriesId IS NOT NULL)""",
+    )
+    suspend fun deleteUnlessDownloaded(ids: List<String>)
+
+    @Query(
+        "UPDATE items SET positionTicks = :position, played = :played, lastPlayedAt = :at, dirtyAt = :at WHERE id = :id",
+    )
+    suspend fun setProgress(id: String, position: Long, played: Boolean, at: Long)
+
+    @Query("SELECT * FROM items WHERE dirtyAt IS NOT NULL")
+    suspend fun dirty(): List<ItemEntity>
+
+    /** Only clears the mark if nothing changed while it was being sent. */
+    @Query("UPDATE items SET dirtyAt = NULL WHERE id = :id AND dirtyAt = :sentAt")
+    suspend fun markSynced(id: String, sentAt: Long)
+
+    @Query("DELETE FROM items")
+    suspend fun clear()
+}
+
+@Dao
+interface DownloadDao {
+    @Query("$JOINED WHERE d.state != 'Done' ORDER BY d.state = 'Running' DESC, d.position")
+    fun queue(): Flow<List<DownloadWithItem>>
+
+    @Query("$JOINED WHERE d.state = 'Done'")
+    fun finished(): Flow<List<DownloadWithItem>>
+
+    @Query("SELECT d.itemId, i.seriesId, d.state, d.fraction FROM downloads d JOIN items i ON i.id = d.itemId")
+    fun marks(): Flow<List<DownloadMark>>
+
+    @Query("SELECT * FROM downloads WHERE itemId = :id")
+    fun observe(id: String): Flow<DownloadEntity?>
+
+    @Query("SELECT * FROM downloads WHERE itemId = :id")
+    suspend fun get(id: String): DownloadEntity?
+
+    @Query("SELECT * FROM downloads")
+    suspend fun all(): List<DownloadEntity>
+
+    @Query("SELECT * FROM downloads WHERE state = 'Queued' ORDER BY position LIMIT 1")
+    suspend fun next(): DownloadEntity?
+
+    @Query("SELECT COALESCE(MAX(position), 0) FROM downloads")
+    suspend fun lastPosition(): Long
+
+    @Query("SELECT COALESCE(MIN(position), 0) FROM downloads")
+    suspend fun firstPosition(): Long
+
+    @Upsert
+    suspend fun upsert(downloads: List<DownloadEntity>)
+
+    @Query("UPDATE downloads SET state = :to, error = :error, speed = NULL, remainingMs = NULL WHERE itemId = :id AND state = :from")
+    suspend fun move(id: String, from: DownloadState, to: DownloadState, error: String? = null): Int
+
+    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL WHERE itemId = :id AND state IN ('Queued', 'Running')")
+    suspend fun pause(id: String)
+
+    @Query("UPDATE downloads SET state = 'Paused', speed = NULL, remainingMs = NULL WHERE state IN ('Queued', 'Running')")
+    suspend fun pauseAll()
+
+    @Query("UPDATE downloads SET state = 'Queued', error = NULL WHERE itemId = :id AND state IN ('Paused', 'Failed')")
+    suspend fun resume(id: String)
+
+    @Query("UPDATE downloads SET state = 'Queued', error = NULL WHERE state IN ('Paused', 'Failed')")
+    suspend fun resumeAll()
+
+    /** After the process was killed, nothing is really running. */
+    @Query("UPDATE downloads SET state = 'Queued', speed = NULL, remainingMs = NULL WHERE state = 'Running'")
+    suspend fun requeueInterrupted()
+
+    @Query("UPDATE downloads SET position = :position WHERE itemId = :id")
+    suspend fun setPosition(id: String, position: Long)
+
+    @Query(
+        """UPDATE downloads SET bytes = :bytes, fraction = :fraction, speed = :speed, remainingMs = :remainingMs
+        WHERE itemId = :id AND state = 'Running'""",
+    )
+    suspend fun progress(id: String, bytes: Long, fraction: Float, speed: Float?, remainingMs: Long?)
+
+    @Query(
+        """UPDATE downloads SET state = 'Done', bytes = :bytes, fraction = 1, speed = NULL, remainingMs = NULL,
+        error = NULL, mediaFile = :media, subtitleFile = :subtitles WHERE itemId = :id""",
+    )
+    suspend fun finish(id: String, bytes: Long, media: String, subtitles: String?)
+
+    @Query("DELETE FROM downloads WHERE itemId IN (:ids)")
+    suspend fun delete(ids: List<String>)
+
+    @Transaction
+    suspend fun moveToFront(id: String) = setPosition(id, firstPosition() - 1)
+}
+
+@Database(entities = [ItemEntity::class, DownloadEntity::class], version = 1)
+@TypeConverters(Converters::class)
+abstract class StablefinDatabase : RoomDatabase() {
+    abstract fun items(): ItemDao
+    abstract fun downloads(): DownloadDao
+}

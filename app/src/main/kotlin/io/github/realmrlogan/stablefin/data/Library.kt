@@ -1,0 +1,163 @@
+package io.github.realmrlogan.stablefin.data
+
+import io.github.realmrlogan.stablefin.core.ItemDto
+import io.github.realmrlogan.stablefin.core.JellyfinClient
+import io.github.realmrlogan.stablefin.core.UserDataUpdate
+import java.io.IOException
+import java.time.Instant
+import java.time.OffsetDateTime
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Copies the library into the database. Screens read only the database, so they never wait for the network. */
+class Library(
+    private val db: StablefinDatabase,
+    private val client: () -> JellyfinClient?,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val mutex = Mutex()
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing
+
+    /** Sends watch progress first, so the server's older copy cannot overwrite it. */
+    suspend fun sync(): Unit = mutex.withLock {
+        val client = client() ?: return
+        _syncing.value = true
+        try {
+            sendProgress(client)
+            syncType(client, ItemType.Movie)
+            syncType(client, ItemType.Series)
+        } finally {
+            _syncing.value = false
+        }
+    }
+
+    suspend fun refreshItem(id: String) {
+        val client = client() ?: return
+        val dto = client.item(id) ?: return
+        save(listOf(dto))
+    }
+
+    suspend fun refreshEpisodes(seriesId: String) {
+        val client = client() ?: return
+        val episodes = client.episodes(seriesId)
+        save(episodes)
+        removeMissing(db.items().episodeIds(seriesId), episodes.mapTo(HashSet()) { it.id })
+    }
+
+    suspend fun recordProgress(id: String, positionTicks: Long, runtimeTicks: Long) {
+        val finished = runtimeTicks > 0 && positionTicks >= runtimeTicks * WATCHED_FRACTION
+        db.items().setProgress(id, if (finished) 0 else positionTicks, finished, now())
+    }
+
+    suspend fun sendProgress() = mutex.withLock { client()?.let { sendProgress(it) } }
+
+    private suspend fun sendProgress(client: JellyfinClient) {
+        for (item in db.items().dirty()) {
+            val changedAt = item.dirtyAt ?: continue
+            val remote = client.item(item.id)
+            if (remote == null) {
+                db.items().markSynced(item.id, changedAt)
+                continue
+            }
+            // Someone watched it further on another device after this one went offline: keep the newer state.
+            val remoteAt = parseTime(remote.userData?.lastPlayedDate)
+            if (remoteAt <= changedAt) {
+                client.updateUserData(
+                    item.id,
+                    UserDataUpdate(item.positionTicks, item.played, Instant.ofEpochMilli(changedAt).toString()),
+                )
+            }
+            db.items().markSynced(item.id, changedAt)
+        }
+    }
+
+    private suspend fun syncType(client: JellyfinClient, type: ItemType) {
+        val seen = HashSet<String>()
+        var start = 0
+        while (true) {
+            val page = client.items(listOf(type.name), start, PAGE)
+            save(page.items)
+            page.items.mapTo(seen) { it.id }
+            start += page.items.size
+            if (page.items.isEmpty() || start >= page.totalRecordCount) break
+        }
+        removeMissing(db.items().ids(type), seen)
+    }
+
+    private suspend fun removeMissing(known: List<String>, seen: Set<String>) {
+        known.filterNot(seen::contains).chunked(SQL_CHUNK).forEach { db.items().deleteUnlessDownloaded(it) }
+    }
+
+    private suspend fun save(items: List<ItemDto>) {
+        val known = items.map { it.id }.chunked(SQL_CHUNK).flatMap { db.items().getAll(it) }.associateBy { it.id }
+        val changed = items.mapNotNull { dto ->
+            val old = known[dto.id]
+            dto.toEntity(old)?.takeIf { it != old }
+        }
+        // Writing only what changed keeps open screens from redrawing for nothing.
+        if (changed.isNotEmpty()) db.items().upsert(changed)
+    }
+
+    private companion object {
+        const val PAGE = 300
+        const val SQL_CHUNK = 500
+        const val WATCHED_FRACTION = 0.92
+    }
+}
+
+internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
+    val itemType = ItemType.entries.firstOrNull { it.name == type } ?: return null
+    val source = mediaSources.firstOrNull()
+    val video = source?.mediaStreams?.firstOrNull { it.type == "Video" }
+    val keepLocal = old?.dirtyAt != null
+    return ItemEntity(
+        id = id,
+        type = itemType,
+        name = name,
+        sortName = sortName ?: name,
+        year = productionYear,
+        runtimeTicks = runTimeTicks ?: old?.runtimeTicks ?: 0,
+        overview = overview ?: old?.overview,
+        genres = genres.joinToString(", ").ifEmpty { old?.genres.orEmpty() },
+        seriesId = seriesId,
+        seriesName = seriesName,
+        season = parentIndexNumber,
+        episode = indexNumber,
+        imageTag = imageTags["Primary"],
+        dateCreated = dateCreated.orEmpty(),
+        sourceBytes = source?.size ?: old?.sourceBytes,
+        sourceBitrate = source?.bitrate ?: old?.sourceBitrate,
+        sourceWidth = video?.width ?: old?.sourceWidth,
+        sourceHeight = video?.height ?: old?.sourceHeight,
+        sourceCodec = video?.codec ?: old?.sourceCodec,
+        container = source?.container ?: old?.container,
+        tracks = source?.mediaStreams?.mapNotNull { stream ->
+            val kind = when {
+                stream.type == "Audio" -> TrackKind.Audio
+                // Picture subtitles would have to be burned into the video.
+                stream.type == "Subtitle" && stream.isTextSubtitleStream -> TrackKind.Subtitle
+                else -> return@mapNotNull null
+            }
+            Track(
+                index = stream.index,
+                kind = kind,
+                label = stream.displayTitle ?: stream.language ?: "Track ${stream.index}",
+                language = stream.language,
+                isDefault = stream.index == source.defaultAudioStreamIndex,
+            )
+        } ?: old?.tracks.orEmpty(),
+        positionTicks = if (keepLocal) old.positionTicks else userData?.playbackPositionTicks ?: 0,
+        played = if (keepLocal) old.played else userData?.played ?: false,
+        lastPlayedAt = if (keepLocal) old.lastPlayedAt else parseTime(userData?.lastPlayedDate),
+        dirtyAt = old?.dirtyAt,
+    )
+}
+
+internal fun parseTime(text: String?): Long =
+    text?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: 0L
+
+/** True for the ordinary "cannot reach the server" case, which the app treats as being offline. */
+fun Throwable.isConnectionProblem(): Boolean = this is IOException

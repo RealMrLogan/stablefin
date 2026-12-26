@@ -1,0 +1,147 @@
+package io.github.realmrlogan.stablefin
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.realmrlogan.stablefin.data.DownloadEntity
+import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadState
+import io.github.realmrlogan.stablefin.data.DownloadWithItem
+import io.github.realmrlogan.stablefin.data.ItemEntity
+import io.github.realmrlogan.stablefin.data.ItemType
+import io.github.realmrlogan.stablefin.data.Poster
+import io.github.realmrlogan.stablefin.data.Settings
+import io.github.realmrlogan.stablefin.data.Track
+import io.github.realmrlogan.stablefin.data.TrackKind
+import io.github.realmrlogan.stablefin.download.Volume
+import io.github.realmrlogan.stablefin.download.usualChoice
+import io.github.realmrlogan.stablefin.ui.*
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Draws every screen with sample data, to compare with the art board. Images land in app/build/outputs/screens. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w1280dp-h800dp-land-hdpi")
+class ScreenshotTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun shoot(name: String, tab: Tab? = null, online: Boolean = true, content: @Composable () -> Unit) {
+        rule.setContent {
+            StablefinTheme { Box(Modifier.fillMaxSize().background(Tide.Deep)) { Shell(tab, online, {}, content) } }
+        }
+        rule.onRoot().captureRoboImage("build/outputs/screens/$name.png")
+    }
+
+    private val hour = 36_000_000_000L
+    private val tracks = listOf(
+        Track(1, TrackKind.Audio, "English - Dolby Digital - Stereo", "eng", true),
+        Track(2, TrackKind.Audio, "German - AAC - Stereo", "ger"),
+        Track(3, TrackKind.Subtitle, "English - SUBRIP", "eng"),
+    )
+    private val charade = ItemEntity(
+        "charade", ItemType.Movie, "Charade", "charade", 1963, (hour * 1.88).toLong(),
+        "A widow in Paris is pursued by several men who want the fortune her murdered husband had stolen.",
+        "Mystery, Romance", sourceBytes = 14_200_000_000, sourceBitrate = 16_800_000, sourceWidth = 1920, sourceHeight = 1080,
+        sourceCodec = "h264", container = "mkv", tracks = tracks,
+    )
+    private val volumes = listOf(
+        Volume(File("/a"), false, 6_600_000_000, 24_000_000_000),
+        Volume(File("/b"), true, 87_000_000_000, 119_000_000_000),
+    )
+
+    private fun poster(name: String, year: Int, position: Double = 0.0, show: String? = null, ep: Int = 1, played: Boolean = false) = Poster(
+        name, if (show == null) ItemType.Movie else ItemType.Episode, name, year, hour * 3 / 2, show, show, 1, ep, null,
+        (hour * 1.5 * position).toLong(), played, year.toLong(),
+    )
+
+    private fun download(p: Poster, state: DownloadState, gb: Double, fraction: Float = 1f, error: String? = null) = DownloadWithItem(
+        DownloadEntity(
+            p.id, state, 1, DownloadKind.Converted, qualityLabel = "720p", audioLabel = "English - AAC", folder = "/x", onCard = p.year!! % 2 == 1,
+            expectedBytes = (gb * 1e9).toLong(), bytes = (gb * 1e9 * fraction).toLong(), fraction = fraction, error = error,
+            speed = if (state == DownloadState.Running) 3.5f else null, remainingMs = if (state == DownloadState.Running) 720_000 else null,
+        ),
+        p,
+    )
+
+    private val finished = listOf(
+        download(poster("Metropolis", 1927, 0.69), DownloadState.Done, 2.9),
+        download(poster("Alone in the Night", 1925, 0.36, "Pioneer One", 3), DownloadState.Done, 0.6),
+        download(poster("The General", 1926, 0.33), DownloadState.Done, 2.2),
+        download(poster("Night of the Living Dead", 1900), DownloadState.Done, 1.7),
+        download(poster("Nosferatu", 1901, played = true), DownloadState.Done, 1.6),
+        download(poster("Detour", 1902), DownloadState.Done, 0.7),
+    )
+    private val home = homeState(finished, emptyMap(), false)
+
+    @Test fun signIn() = shoot("SignIn") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}) }
+
+    @Test fun home() = shoot("Main", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-hdpi")
+    fun homePortrait() = shoot("HomePortrait", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
+
+    @Test fun library() = shoot("Library", Tab.Library) {
+        val marks = listOf(Mark.OnTablet, Mark.Downloading(0.6f), null, Mark.Problem, Mark.PartOfShow(4, 6), null, null)
+        val cells = List(30) { PosterCell("$it", "Movie number $it", "${1950 + it}", null, mark = marks[it % marks.size]) }
+        LibraryContent(LibraryState(LibraryFilter(unwatched = true), cells, false, false), {}, {}, {})
+    }
+
+    @Test fun detail() = shoot("Detail", Tab.Library) {
+        DetailContent(DetailState(charade, null, Settings().usualChoice(charade), true), {}, {}, {}, {}, {})
+    }
+
+    @Test fun chooseSize() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes), {}, {}, {}, {}) }
+
+    @Test fun chooseQuality() = shoot("DownloadQuality") {
+        ChooseContent(chooseState(charade, Settings(), volumes).copy(by = ChooseBy.Quality), {}, {}, {}, {})
+    }
+
+    @Test fun season() = shoot("Season") {
+        val show = ItemEntity("p1", ItemType.Series, "Pioneer One", "pioneer one", 2010)
+        val episodes = List(6) {
+            charade.copy(id = "e$it", type = ItemType.Episode, name = "Episode title $it", seriesId = "p1", season = 1, episode = it + 1, runtimeTicks = hour * 35 / 60, sourceBytes = 3_000_000_000)
+        }
+        val marks = List(4) { io.github.realmrlogan.stablefin.data.DownloadMark("e$it", "p1", DownloadState.Done, 1f) }
+        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true), {}, {}, {}, {})
+    }
+
+    private val queue = listOf(
+        download(poster("Charade", 1963), DownloadState.Running, 2.0, 0.62f),
+        download(poster("Sea Change", 1925, show = "Pioneer One", ep = 5), DownloadState.Queued, 0.6, 0f),
+        download(poster("War of the World", 1925, show = "Pioneer One", ep = 6), DownloadState.Queued, 0.6, 0f),
+        download(poster("His Girl Friday", 1941), DownloadState.Paused, 1.5, 0.27f),
+        download(poster("Carnival of Souls", 1962), DownloadState.Failed, 1.3, 0f, "The server stopped responding"),
+    )
+
+    @Test fun queue() = shoot("Queue", Tab.Downloads) {
+        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 0, {}, QueueActions())
+    }
+
+    @Test fun storage() = shoot("Storage", Tab.Downloads) {
+        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 1, {}, QueueActions())
+    }
+
+    @Test fun settings() = shoot("Settings", Tab.Settings) { SettingsContent(Settings(), "http://192.168.1.20:8096", true, {}, {}) }
+
+    @Test fun player() = shoot("Player") {
+        PlayerControls(
+            PlayerState("Metropolis", "Playing from microSD, 720p", playing = true, buffering = false, durationMs = 9_180_000),
+            6_312_000,
+            PlayerActions(),
+        )
+    }
+}

@@ -1,0 +1,200 @@
+package io.github.realmrlogan.stablefin.download
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.getSystemService
+import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
+import androidx.work.WorkerParameters
+import io.github.realmrlogan.stablefin.MainActivity
+import io.github.realmrlogan.stablefin.R
+import io.github.realmrlogan.stablefin.StablefinApp
+import io.github.realmrlogan.stablefin.core.DownloadRequest
+import io.github.realmrlogan.stablefin.core.Downloader
+import io.github.realmrlogan.stablefin.core.HttpException
+import io.github.realmrlogan.stablefin.core.JellyfinClient
+import io.github.realmrlogan.stablefin.core.LowSpaceException
+import io.github.realmrlogan.stablefin.core.Resolution
+import io.github.realmrlogan.stablefin.core.SourceChangedException
+import io.github.realmrlogan.stablefin.core.TrackChoice
+import io.github.realmrlogan.stablefin.core.TranscodeRefusedException
+import io.github.realmrlogan.stablefin.core.TranscodeSpec
+import io.github.realmrlogan.stablefin.data.DownloadEntity
+import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadState
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Works through the queue one video at a time, because the server converts one video fastest on its own. */
+class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    private val graph = (context.applicationContext as StablefinApp).graph
+    private val dao = graph.db.downloads()
+
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        foreground(applicationContext.getString(R.string.notification_preparing), null)
+
+    override suspend fun doWork(): Result {
+        val client = graph.client.value ?: return Result.success()
+        goForeground()
+        dao.requeueInterrupted()
+        while (true) {
+            val next = dao.next() ?: return Result.success()
+            if (dao.move(next.itemId, DownloadState.Queued, DownloadState.Running) == 0) continue
+            when (runOne(client, next)) {
+                Outcome.Continue -> Unit
+                Outcome.RetryLater -> return Result.retry()
+            }
+        }
+    }
+
+    private enum class Outcome { Continue, RetryLater }
+
+    private suspend fun runOne(client: JellyfinClient, row: DownloadEntity): Outcome {
+        try {
+            val finished = untilNoLongerRunning(row.itemId) { download(client, row) }
+            if (!finished && dao.get(row.itemId) == null) File(row.folder).deleteRecursively()
+            return Outcome.Continue
+        } catch (e: CancellationException) {
+            // The system stopped the work, for example because Wi-Fi went away. It starts again by itself.
+            withContext(NonCancellable) { dao.move(row.itemId, DownloadState.Running, DownloadState.Queued) }
+            throw e
+        } catch (e: IOException) {
+            Log.w(TAG, "Download of ${row.itemId} stopped", e)
+            if (isTransient(e) && runAttemptCount < MAX_ATTEMPTS) {
+                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued)
+                return Outcome.RetryLater
+            }
+            dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e))
+            return Outcome.Continue
+        }
+    }
+
+    /** Runs [block] until it finishes, or cancels it as soon as the person pauses or removes the download. */
+    private suspend fun untilNoLongerRunning(id: String, block: suspend () -> Unit): Boolean = coroutineScope {
+        var finished = false
+        val work = launch {
+            block()
+            finished = true
+        }
+        val watch = launch {
+            dao.observe(id).first { it?.state != DownloadState.Running && it?.state != DownloadState.Done }
+            work.cancel()
+        }
+        work.join()
+        watch.cancel()
+        finished
+    }
+
+    private suspend fun download(client: JellyfinClient, row: DownloadEntity) {
+        val keepFree = graph.settings.settings.value.keepFreeGigabytes * 1_000_000_000L
+        val folder = File(row.folder)
+        // Conversion speed is only meaningful in memory, but the queue screen reads it from the row.
+        var lastWrite = 0L
+        val name = graph.db.items().get(row.itemId)?.name.orEmpty()
+        val media = Downloader(client, hasSpace = { roomLeft(folder) > keepFree }).download(row.toRequest(), folder) { p ->
+            val now = System.currentTimeMillis()
+            if (now - lastWrite < PROGRESS_EVERY_MS && p.fraction < 1f) return@download
+            lastWrite = now
+            dao.progress(row.itemId, p.bytes, p.fraction, p.speed, p.remainingMs)
+            notify(name, p.fraction)
+        }
+        dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path)
+    }
+
+    private fun roomLeft(folder: File): Long = generateSequence(folder) { it.parentFile }.first { it.exists() }.usableSpace
+
+    private fun DownloadEntity.toRequest(): DownloadRequest = when (kind) {
+        DownloadKind.Original -> DownloadRequest.Original(itemId, extension)
+        DownloadKind.Converted -> DownloadRequest.Converted(
+            itemId,
+            TranscodeSpec(videoBitrate, audioBitrate, Resolution.valueOf(resolution)),
+            TrackChoice(audioIndex, subtitleIndex),
+        )
+    }
+
+    private fun isTransient(e: IOException) = when (e) {
+        is LowSpaceException, is SourceChangedException, is TranscodeRefusedException -> false
+        is HttpException -> e.code >= 500
+        else -> true
+    }
+
+    private fun explain(e: IOException): String = when {
+        e is LowSpaceException -> "Not enough space"
+        e is SourceChangedException -> "The video changed on the server"
+        e is TranscodeRefusedException -> "The server could not convert this video"
+        e is HttpException && e.code == 401 -> "Sign in again to continue"
+        e is HttpException && e.code == 403 -> "Your account may not download this"
+        e is HttpException && e.code == 404 -> "The video is no longer on the server"
+        else -> "The server stopped responding"
+    }
+
+    // region Notification
+
+    private suspend fun goForeground() {
+        try {
+            setForeground(getForegroundInfo())
+        } catch (e: IllegalStateException) {
+            // Newer Android versions refuse this from the background. The work still runs, with a time limit.
+            Log.w(TAG, "Running without a foreground service", e)
+        }
+    }
+
+    private fun notify(title: String, fraction: Float) {
+        val manager = applicationContext.getSystemService<NotificationManager>() ?: return
+        manager.notify(NOTIFICATION, notification(title, fraction))
+    }
+
+    private fun foreground(title: String, fraction: Float?): ForegroundInfo {
+        val notification = notification(title, fraction)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(NOTIFICATION, notification)
+        }
+    }
+
+    private fun notification(title: String, fraction: Float?): Notification {
+        val context = applicationContext
+        context.getSystemService<NotificationManager>()?.createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
+        )
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setProgress(100, ((fraction ?: 0f) * 100).toInt(), fraction == null)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    // endregion
+
+    private companion object {
+        const val TAG = "DownloadWorker"
+        const val CHANNEL = "downloads"
+        const val NOTIFICATION = 1
+        const val MAX_ATTEMPTS = 5
+        const val PROGRESS_EVERY_MS = 1_000L
+    }
+}

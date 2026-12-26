@@ -1,0 +1,305 @@
+package io.github.realmrlogan.stablefin.core
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+class HttpException(val code: Int, path: String) : IOException("HTTP $code for $path") {
+    /** The sign-in is no longer valid, or the account lacks permission. Retrying will not help. */
+    val isDenied: Boolean get() = code == 401 || code == 403
+}
+
+data class DeviceIdentity(val id: String, val name: String, val appVersion: String)
+
+data class Session(val serverUrl: String, val userId: String, val token: String)
+
+/** A conversion the server has agreed to do. [playlistUrl] has the token removed. */
+data class Transcode(val playSessionId: String, val playlistUrl: HttpUrl)
+
+data class TrackChoice(val audioIndex: Int? = null, val subtitleIndex: Int? = null)
+
+/** The few Jellyfin endpoints the app needs. The token travels in a header, never in a URL. */
+class JellyfinClient(
+    private val http: OkHttpClient,
+    private val device: DeviceIdentity,
+    serverUrl: String,
+    private val token: String? = null,
+    private val userId: String? = null,
+) {
+    val baseUrl: HttpUrl = requireNotNull(normalizeServerUrl(serverUrl)) { "Not a server address: $serverUrl" }
+
+    val authorizationHeader: String = buildString {
+        append("MediaBrowser Client=\"Stablefin\"")
+        append(", Device=\"").append(headerSafe(device.name)).append('"')
+        append(", DeviceId=\"").append(headerSafe(device.id)).append('"')
+        append(", Version=\"").append(headerSafe(device.appVersion)).append('"')
+        if (token != null) append(", Token=\"").append(token).append('"')
+    }
+
+    suspend fun serverInfo(): ServerInfo = get(url("System/Info/Public"))
+
+    suspend fun signIn(username: String, password: String): AuthResult =
+        post(url("Users/AuthenticateByName"), JellyfinJson.encodeToString(AuthRequest(username, password)))
+
+    suspend fun quickConnectEnabled(): Boolean = get(url("QuickConnect/Enabled"))
+
+    suspend fun quickConnectStart(): QuickConnectState = post(url("QuickConnect/Initiate"), "")
+
+    suspend fun quickConnectState(secret: String): QuickConnectState =
+        get(url("QuickConnect/Connect", "secret" to secret))
+
+    suspend fun signInWithQuickConnect(secret: String): AuthResult =
+        post(url("Users/AuthenticateWithQuickConnect"), JellyfinJson.encodeToString(QuickConnectAuth(secret)))
+
+    suspend fun signOut() = postUnit(url("Sessions/Logout"), "")
+
+    suspend fun items(types: List<String>, start: Int, limit: Int): ItemPage = get(
+        url(
+            "Items",
+            "userId" to userId,
+            "recursive" to "true",
+            "includeItemTypes" to types.joinToString(","),
+            "fields" to "SortName,Genres,DateCreated",
+            "enableImageTypes" to "Primary",
+            "sortBy" to "SortName",
+            "startIndex" to "$start",
+            "limit" to "$limit",
+            "enableTotalRecordCount" to "true",
+        ),
+    )
+
+    suspend fun item(id: String): ItemDto? = get<ItemPage>(
+        url(
+            "Items",
+            "userId" to userId,
+            "ids" to id,
+            "fields" to "SortName,Genres,DateCreated,Overview,MediaSources",
+            "enableImageTypes" to "Primary",
+        ),
+    ).items.firstOrNull()
+
+    suspend fun episodes(seriesId: String): List<ItemDto> = get<ItemPage>(
+        url(
+            "Shows/$seriesId/Episodes",
+            "userId" to userId,
+            "fields" to "SortName,DateCreated,Overview,MediaSources",
+            "enableImageTypes" to "Primary",
+            "isMissing" to "false",
+        ),
+    ).items
+
+    fun imageUrl(itemId: String, tag: String?, widthPx: Int): String = url(
+        "Items/$itemId/Images/Primary",
+        "maxWidth" to "$widthPx",
+        "quality" to "80",
+        "tag" to tag,
+    ).toString()
+
+    suspend fun updateUserData(itemId: String, update: UserDataUpdate) =
+        postUnit(url("UserItems/$itemId/UserData", "userId" to userId), JellyfinJson.encodeToString(update))
+
+    /** Asks the server to convert a video to HLS and returns its playlist address. */
+    suspend fun startTranscode(itemId: String, spec: TranscodeSpec, tracks: TrackChoice): Transcode {
+        val path = url("Items/$itemId/PlaybackInfo", "userId" to userId)
+        val info: PlaybackInfo = post(path, playbackInfoBody(itemId, spec, tracks).toString())
+        val source = info.mediaSources.firstOrNull()
+        val relative = source?.transcodingUrl
+        val session = info.playSessionId
+        if (relative == null || session == null) {
+            throw TranscodeRefusedException(info.errorCode)
+        }
+        val resolved = requireNotNull(resolveAgainstBase(relative)) { "Bad playlist address" }
+        // The server splits the total its own way (often 384 kbps for audio), so set the split we planned for.
+        val playlist = resolved.newBuilder()
+            .removeAllQueryParameters("ApiKey")
+            .removeAllQueryParameters("api_key")
+            .setQueryParameter("VideoBitrate", "${spec.videoBitrate}")
+            .setQueryParameter("AudioBitrate", "${spec.audioBitrate}")
+            .build()
+        return Transcode(session, playlist)
+    }
+
+    suspend fun stopTranscode(playSessionId: String) = executeUnit(
+        request(url("Videos/ActiveEncodings", "deviceId" to device.id, "playSessionId" to playSessionId)).delete().build(),
+    )
+
+    fun originalFileUrl(itemId: String): HttpUrl = url("Items/$itemId/Download")
+
+    fun subtitleUrl(itemId: String, mediaSourceId: String, index: Int): HttpUrl =
+        url("Videos/$itemId/$mediaSourceId/Subtitles/$index/0/Stream.vtt")
+
+    suspend fun text(url: HttpUrl): String = execute(request(url).build()) { it.body.string() }
+
+    /** Runs a request and hands the open response to [read] on an I/O thread. */
+    suspend fun <T> stream(url: HttpUrl, headers: Map<String, String> = emptyMap(), read: (Response) -> T): T {
+        val request = request(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+        return execute(request, read)
+    }
+
+    private fun url(path: String, vararg query: Pair<String, String?>): HttpUrl =
+        baseUrl.newBuilder().addPathSegments(path).apply {
+            query.forEach { (name, value) -> if (value != null) addQueryParameter(name, value) }
+        }.build()
+
+    /** The server returns root-relative paths that leave out a reverse proxy's base path. */
+    private fun resolveAgainstBase(relative: String): HttpUrl? {
+        relative.toHttpUrlOrNull()?.let { return it }
+        val base = baseUrl.toString().trimEnd('/')
+        val basePath = baseUrl.encodedPath.trimEnd('/')
+        val path = if (basePath.isNotEmpty() && relative.startsWith("$basePath/")) relative.removePrefix(basePath) else relative
+        return "$base/${path.trimStart('/')}".toHttpUrlOrNull()
+    }
+
+    private fun request(url: HttpUrl): Request.Builder {
+        // Never hand the token to another host.
+        require(url.host == baseUrl.host && url.port == baseUrl.port) { "Unexpected host ${url.host}" }
+        return Request.Builder().url(url).header("Authorization", authorizationHeader)
+    }
+
+    private suspend inline fun <reified T> get(url: HttpUrl): T = execute(request(url).build(), ::decode)
+
+    private suspend inline fun <reified T> post(url: HttpUrl, body: String): T =
+        execute(request(url).post(json(body)).build(), ::decode)
+
+    private suspend fun postUnit(url: HttpUrl, body: String) = executeUnit(request(url).post(json(body)).build())
+
+    private suspend fun executeUnit(request: Request) = execute(request) { }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private inline fun <reified T> decode(response: Response): T =
+        response.body.byteStream().use { JellyfinJson.decodeFromStream<T>(it) }
+
+    private fun json(body: String): RequestBody = body.toRequestBody(JSON_TYPE)
+
+    private suspend fun <T> execute(request: Request, read: (Response) -> T): T = withContext(Dispatchers.IO) {
+        http.newCall(request).await().use { response ->
+            if (!response.isSuccessful) throw HttpException(response.code, request.url.encodedPath)
+            read(response)
+        }
+    }
+
+    companion object {
+        private val JSON_TYPE = "application/json".toMediaType()
+
+        /** Accepts what people type, such as `jellyfin.local:8096`. */
+        fun normalizeServerUrl(input: String): HttpUrl? {
+            val trimmed = input.trim().trimEnd('/')
+            if (trimmed.isEmpty()) return null
+            val withScheme = if ("://" in trimmed) trimmed else "http://$trimmed"
+            return "$withScheme/".toHttpUrlOrNull()
+        }
+
+        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            // The first piece of a conversion can take a while on a slow server.
+            .readTimeout(90, TimeUnit.SECONDS)
+            .build()
+
+        private fun headerSafe(value: String) = value.filter { it.code in 0x20..0x7e && it != '"' && it != '\\' }
+
+        internal fun playbackInfoBody(itemId: String, spec: TranscodeSpec, tracks: TrackChoice): JsonElement {
+            val total = spec.videoBitrate + spec.audioBitrate
+            return buildJsonObject {
+                put("MediaSourceId", itemId)
+                put("MaxStreamingBitrate", total)
+                tracks.audioIndex?.let { put("AudioStreamIndex", it) }
+                // Text subtitles are fetched separately, so the server must not burn any in.
+                put("SubtitleStreamIndex", -1)
+                put("EnableDirectPlay", false)
+                put("EnableDirectStream", false)
+                put("EnableTranscoding", true)
+                put("AllowVideoStreamCopy", false)
+                put("AllowAudioStreamCopy", false)
+                putJsonObject("DeviceProfile") {
+                    put("MaxStreamingBitrate", total)
+                    put("DirectPlayProfiles", JsonArray(emptyList()))
+                    put("SubtitleProfiles", buildJsonArray { })
+                    putJsonArray("TranscodingProfiles") {
+                        add(
+                            buildJsonObject {
+                                put("Type", "Video")
+                                // The server only matches the "Streaming" context here, even for downloads.
+                                put("Context", "Streaming")
+                                put("Protocol", "hls")
+                                put("Container", "ts")
+                                put("VideoCodec", "h264")
+                                put("AudioCodec", "aac")
+                                put("MaxAudioChannels", "2")
+                                put("MinSegments", 1)
+                                put("SegmentLength", SEGMENT_SECONDS)
+                            },
+                        )
+                    }
+                    putJsonArray("CodecProfiles") {
+                        add(
+                            buildJsonObject {
+                                put("Type", "Video")
+                                put("Codec", "h264")
+                                putJsonArray("Conditions") {
+                                    add(condition("LessThanEqual", "Width", "${spec.resolution.maxWidth}"))
+                                    add(condition("EqualsAny", "VideoProfile", "high|main|baseline"))
+                                    add(condition("LessThanEqual", "VideoLevel", "41"))
+                                    add(condition("LessThanEqual", "VideoBitDepth", "8"))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        private const val SEGMENT_SECONDS = 10
+
+        private fun condition(kind: String, property: String, value: String): JsonObject = JsonObject(
+            mapOf(
+                "Condition" to JsonPrimitive(kind),
+                "Property" to JsonPrimitive(property),
+                "Value" to JsonPrimitive(value),
+                "IsRequired" to JsonPrimitive(false),
+            ),
+        )
+    }
+}
+
+class TranscodeRefusedException(code: String?) : IOException("The server will not convert this video (${code ?: "no reason given"})")
+
+/** Cancels the call when the coroutine is cancelled, so pausing takes effect at once. */
+private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(
+        object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(response) { _, value, _ -> value.close() }
+            }
+        },
+    )
+}

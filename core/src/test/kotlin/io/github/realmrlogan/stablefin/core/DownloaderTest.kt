@@ -1,0 +1,238 @@
+package io.github.realmrlogan.stablefin.core
+
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class DownloaderTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val server = MockWebServer()
+    private val fake = FakeJellyfin()
+    private lateinit var client: JellyfinClient
+    private val request = DownloadRequest.Converted("item", Quality.forBitrate(2_000_000), TrackChoice(1, 3))
+
+    @Before
+    fun setUp() {
+        server.dispatcher = fake
+        server.start()
+        client = JellyfinClient(
+            JellyfinClient.defaultHttpClient(),
+            DeviceIdentity("dev", "Test \"tablet\"", "1"),
+            server.url("/").toString(),
+            token = "secret-token",
+            userId = "user",
+        )
+    }
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun downloader(hasSpace: () -> Boolean = { true }) = Downloader(client, hasSpace, retryDelaysMs = listOf(1, 1))
+
+    @Test
+    fun `saves every piece, the subtitles and a playlist`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val seen = mutableListOf<DownloadProgress>()
+        val media = downloader().download(request, folder) { seen += it }
+
+        assertEquals(3, folder.listFiles()!!.count { it.extension == "ts" })
+        assertEquals("WEBVTT", media.subtitleFile!!.readText())
+        assertTrue(media.mediaFile.readText().contains("00002.ts"))
+        assertEquals(1f, seen.last().fraction)
+        assertFalse(folder.listFiles()!!.any { it.name.endsWith(".part") })
+        assertEquals("the server is told to stop", listOf("s1"), fake.stopped)
+    }
+
+    @Test
+    fun `token is sent in the header and never in a url`() = runBlocking<Unit> {
+        downloader().download(request, temp.newFolder())
+        fake.requests.forEach {
+            assertFalse(it.url.toString(), it.url.toString().contains("secret-token"))
+            assertTrue(it.headers["Authorization"]!!.contains("Token=\"secret-token\""))
+        }
+    }
+
+    @Test
+    fun `planned bitrates replace the server's split`() = runBlocking<Unit> {
+        downloader().download(request, temp.newFolder())
+        val playlist = fake.requests.first { it.url.encodedPath.endsWith("master.m3u8") }.url
+        assertEquals("${request.spec.videoBitrate}", playlist.queryParameter("VideoBitrate"))
+        assertEquals("128000", playlist.queryParameter("AudioBitrate"))
+    }
+
+    @Test
+    fun `continues in a new session after a failure`() = runBlocking<Unit> {
+        fake.failOnce += 1
+        val folder = temp.newFolder()
+        downloader().download(request, folder)
+        assertEquals(listOf("s1:0", "s1:1", "s2:1", "s2:2"), fake.pieces)
+        assertEquals(listOf("s1", "s2"), fake.stopped)
+    }
+
+    @Test
+    fun `a damaged piece is fetched again`() = runBlocking<Unit> {
+        fake.damageOnce += 1
+        val folder = temp.newFolder()
+        downloader().download(request, folder)
+        assertEquals(188L, File(folder, "00001.ts").length())
+    }
+
+    @Test
+    fun `cancelling keeps finished pieces and a restart skips them`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val firstPiece = CompletableDeferred<Unit>()
+        fake.stallAt = 1
+        val job = launch { downloader().download(request, folder) { firstPiece.complete(Unit) } }
+        firstPiece.await()
+        job.cancelAndJoin()
+        assertEquals(listOf("s1"), fake.stopped)
+
+        fake.stallAt = null
+        fake.pieces.clear()
+        downloader().download(request, folder)
+        assertEquals(listOf("s2:1", "s2:2"), fake.pieces)
+    }
+
+    @Test
+    fun `different choices discard old pieces`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        downloader().download(request, folder)
+        fake.pieces.clear()
+        downloader().download(request.copy(spec = Quality.forBitrate(5_000_000)), folder)
+        assertEquals(3, fake.pieces.size)
+    }
+
+    @Test
+    fun `stops at once when space runs out`() {
+        assertThrows(LowSpaceException::class.java) {
+            runBlocking { downloader(hasSpace = { false }).download(request, temp.newFolder()) }
+        }
+        assertEquals(emptyList<String>(), fake.pieces)
+    }
+
+    @Test
+    fun `does not retry when the account is refused`() {
+        fake.deny = true
+        val error = assertThrows(HttpException::class.java) {
+            runBlocking { downloader().download(request, temp.newFolder()) }
+        }
+        assertTrue(error.isDenied)
+        assertEquals(1, fake.requests.size)
+    }
+
+    @Test
+    fun `original file resumes where it broke off`() = runBlocking<Unit> {
+        fake.cutOriginalOnce = true
+        val media = downloader().download(DownloadRequest.Original("item", "mkv"), temp.newFolder())
+        assertArrayEquals(fake.original, media.mediaFile.readBytes())
+        val ranges = fake.requests.map { it.headers["Range"] }
+        assertEquals(null, ranges.first())
+        assertNotNull(ranges.last())
+    }
+
+    @Test
+    fun `original file starts over when it changed on the server`() = runBlocking<Unit> {
+        fake.cutOriginalOnce = true
+        fake.changeAfterCut = true
+        val media = downloader().download(DownloadRequest.Original("item", "mkv"), temp.newFolder())
+        assertArrayEquals(fake.original, media.mediaFile.readBytes())
+    }
+
+    private class FakeJellyfin : Dispatcher() {
+        val requests = CopyOnWriteArrayList<RecordedRequest>()
+        val pieces = CopyOnWriteArrayList<String>()
+        val stopped = CopyOnWriteArrayList<String>()
+        val failOnce = mutableSetOf<Int>()
+        val damageOnce = mutableSetOf<Int>()
+        var stallAt: Int? = null
+        var deny = false
+        var cutOriginalOnce = false
+        var changeAfterCut = false
+        var original = ByteArray(400_000) { (it * 31).toByte() }
+        private var modified = "Fri, 25 Dec 2026 22:22:00 GMT"
+        private val sessions = AtomicInteger()
+
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            requests += request
+            val path = request.url.encodedPath
+            val session = request.url.queryParameter("s")
+            return when {
+                deny -> MockResponse(code = 401)
+                path.endsWith("/PlaybackInfo") -> {
+                    val id = "s${sessions.incrementAndGet()}"
+                    json(
+                        """{"PlaySessionId":"$id","MediaSources":[{"Id":"item","TranscodingUrl":
+                        "/videos/item/master.m3u8?s=$id&VideoBitrate=1&AudioBitrate=384000&ApiKey=secret-token"}]}""",
+                    )
+                }
+                path.endsWith("master.m3u8") -> text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?s=$session\n")
+                path.endsWith("main.m3u8") ->
+                    text((0..2).joinToString("\n", "#EXTM3U\n") { "#EXTINF:10, nodesc\nhls1/main/$it.ts?s=$session" })
+                path.endsWith(".ts") -> piece(path.substringAfterLast('/').removeSuffix(".ts").toInt(), session!!)
+                path.endsWith(".vtt") -> text("WEBVTT")
+                path.endsWith("ActiveEncodings") -> {
+                    stopped += request.url.queryParameter("playSessionId")!!
+                    MockResponse(code = 204)
+                }
+                path.endsWith("/Download") -> original(request)
+                else -> MockResponse(code = 404)
+            }
+        }
+
+        private fun piece(index: Int, session: String): MockResponse {
+            pieces += "$session:$index"
+            if (failOnce.remove(index)) return MockResponse(code = 500)
+            val good = ByteArray(188).also { it[0] = 0x47 }
+            val body = if (damageOnce.remove(index)) good.copyOf(100) else good
+            return MockResponse.Builder().body(Buffer().write(body)).apply {
+                if (stallAt == index) onResponseStart(SocketEffect.Stall)
+            }.build()
+        }
+
+        private fun original(request: RecordedRequest): MockResponse {
+            val range = request.headers["Range"]?.takeIf { request.headers["If-Range"] == modified }
+            val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+            val body = original.copyOfRange(from, original.size)
+            val builder = MockResponse.Builder()
+                .code(if (range != null) 206 else 200)
+                .setHeader("Last-Modified", modified)
+                .body(Buffer().write(body))
+            if (cutOriginalOnce) {
+                cutOriginalOnce = false
+                builder.onResponseBody(SocketEffect.CloseSocket())
+                if (changeAfterCut) {
+                    original = original.reversedArray()
+                    modified = "Sat, 26 Dec 2026 00:00:00 GMT"
+                }
+            }
+            return builder.build()
+        }
+
+        private fun text(body: String) = MockResponse(body = body)
+
+        private fun json(body: String) = MockResponse(body = body)
+    }
+}
