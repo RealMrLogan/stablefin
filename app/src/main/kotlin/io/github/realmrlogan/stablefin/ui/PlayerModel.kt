@@ -80,6 +80,8 @@ class PlayerModel(
     /** Which player screen the person chose. */
     val kind: PlayerKind get() = settings.settings.value.player
 
+    val gestures: Boolean get() = settings.settings.value.gestures
+
     val player: ExoPlayer = run {
         val network = OkHttpDataSource.Factory(http)
             .setDefaultRequestProperties(connection.client.value?.let { mapOf("Authorization" to it.authorizationHeader) }.orEmpty())

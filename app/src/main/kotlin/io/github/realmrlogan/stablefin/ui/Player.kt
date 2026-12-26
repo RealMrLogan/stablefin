@@ -1,10 +1,8 @@
 package io.github.realmrlogan.stablefin.ui
 
 import android.content.pm.ActivityInfo
-import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,7 +42,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.text.Format
@@ -64,47 +61,8 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
     }
     LaunchedEffect(state.ended) { if (state.ended) onBack() }
     when (model.kind) {
-        PlayerKind.Standard -> StandardPlayer(player, state, onBack)
+        PlayerKind.Integrated -> IntegratedPlayer(player, state, model.gestures, onBack)
         PlayerKind.Stablefin -> StablefinPlayer(player, state, onBack)
-    }
-}
-
-/** Media3's own player screen. It already has seeking, speed, audio and subtitle menus. */
-@OptIn(UnstableApi::class)
-@Composable
-private fun StandardPlayer(player: Player, state: PlayerState, onBack: () -> Unit) {
-    var controls by remember { mutableStateOf(true) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { context ->
-                PlayerView(context).apply {
-                    keepScreenOn = true
-                    setShowSubtitleButton(true)
-                    setShowPreviousButton(false)
-                    setShowNextButton(false)
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    setControllerVisibilityListener(
-                        PlayerView.ControllerVisibilityListener { controls = it == View.VISIBLE },
-                    )
-                    this.player = player
-                }
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (controls || state.error != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconAction(Icons.Back, "Back", onBack)
-                Words(state.title, Type.Panel, maxLines = 1)
-            }
-        }
-        if (state.error != null) {
-            Panel(Modifier.align(Alignment.Center)) { Words(state.error, Type.Lead, Modifier.width(460.dp)) }
-        }
     }
 }
 

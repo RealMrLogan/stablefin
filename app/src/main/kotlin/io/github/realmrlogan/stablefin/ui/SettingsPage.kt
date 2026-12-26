@@ -178,8 +178,11 @@ private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Set
 
 @Composable
 private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit) {
-    Setting("Video player", "The Stablefin player has larger controls and a screen lock") {
+    Setting("Video player", "The Stablefin player has larger controls") {
         Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } }, spoken = "Video player")
+    }
+    if (rules.player == PlayerKind.Integrated) {
+        Toggle("Player gestures", rules.gestures, "Swipe to seek or to change volume and brightness. Double-tap to skip. Hold for 2x speed.") { on -> onChange { it.copy(gestures = on) } }
     }
 }
 
@@ -230,12 +233,15 @@ private fun Setting(title: String, detail: String? = null, controlWidth: Dp? = n
 }
 
 @Composable
-private fun Toggle(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Words(title, Type.Row, Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Words(title, Type.Row)
+            if (detail != null) Words(detail, Type.Body, color = Tide.Mist)
+        }
         Switch(
             on,
             null,

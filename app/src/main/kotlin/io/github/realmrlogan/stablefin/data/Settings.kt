@@ -8,14 +8,17 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+@Serializable
 enum class PlayerKind(val label: String) {
-    /** Android's own player screen, with the controls people know from other apps. */
-    Standard("Standard"),
+    /** ExoPlayer with its own controls and gestures, like the integrated player in the Jellyfin app. */
+    @SerialName("Standard")
+    Integrated("Integrated"),
 
-    /** Larger buttons, a screen lock, and a line that says where the video plays from. */
+    /** Larger buttons, and a line that says where the video plays from. */
     Stablefin("Stablefin"),
 }
 
@@ -33,7 +36,9 @@ data class Settings(
     val wifiOnly: Boolean = true,
     val onlyWhileCharging: Boolean = false,
     val keepFreeGigabytes: Int = 2,
-    val player: PlayerKind = PlayerKind.Standard,
+    val player: PlayerKind = PlayerKind.Integrated,
+    /** Only the integrated player has them. */
+    val gestures: Boolean = true,
 )
 
 /** Small app-private store. The token is excluded from backups because the manifest turns them off. */
