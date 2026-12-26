@@ -1,6 +1,7 @@
 package io.github.realmrlogan.stablefin.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -12,6 +13,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import kotlinx.coroutines.flow.Flow
 
 enum class ItemType { Movie, Series, Episode }
@@ -86,6 +88,9 @@ data class DownloadEntity(
     val videoBitrate: Int = 0,
     val audioBitrate: Int = 0,
     val resolution: String = "",
+    @ColumnInfo(defaultValue = "H264") val codec: VideoCodec = VideoCodec.H264,
+    /** What the server really used. Null until the download is done. */
+    val madeCodec: VideoCodec? = null,
     val qualityLabel: String,
     val audioIndex: Int? = null,
     val audioLabel: String? = null,
@@ -235,9 +240,10 @@ interface DownloadDao {
 
     @Query(
         """UPDATE downloads SET state = 'Done', bytes = :bytes, fraction = 1, speed = NULL, remainingMs = NULL,
-        error = NULL, mediaFile = :media, subtitleFile = :subtitles WHERE itemId = :id""",
+        error = NULL, mediaFile = :media, subtitleFile = :subtitles, qualityLabel = COALESCE(:label, qualityLabel),
+        madeCodec = :codec WHERE itemId = :id""",
     )
-    suspend fun finish(id: String, bytes: Long, media: String, subtitles: String?)
+    suspend fun finish(id: String, bytes: Long, media: String, subtitles: String?, label: String?, codec: VideoCodec?)
 
     @Query("DELETE FROM downloads WHERE itemId IN (:ids)")
     suspend fun delete(ids: List<String>)

@@ -28,9 +28,11 @@ import io.github.realmrlogan.stablefin.core.SourceChangedException
 import io.github.realmrlogan.stablefin.core.TrackChoice
 import io.github.realmrlogan.stablefin.core.TranscodeRefusedException
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
+import io.github.realmrlogan.stablefin.ui.Format
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -81,7 +83,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, "Waiting for the server")
                 return Outcome.RetryLater
             }
-            dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e))
+            dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e, row))
             return Outcome.Continue
         }
     }
@@ -115,7 +117,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             dao.progress(row.itemId, p.bytes, p.fraction, p.speed, p.remainingMs)
             notify(name, p.fraction)
         }
-        dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path)
+        val made = media.made
+        // The label so far says what was asked for. From here on it says what arrived.
+        val label = made?.let { video -> Format.resolution(video.width, video.height)?.let { qualityLabel(it, video.codec) } }
+        dao.finish(row.itemId, media.bytes, media.mediaFile.path, media.subtitleFile?.path, label, made?.codec)
     }
 
     @SuppressLint("UsableSpace")
@@ -125,7 +130,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         DownloadKind.Original -> DownloadRequest.Original(itemId, extension)
         DownloadKind.Converted -> DownloadRequest.Converted(
             itemId,
-            TranscodeSpec(videoBitrate, audioBitrate, Resolution.valueOf(resolution)),
+            TranscodeSpec(videoBitrate, audioBitrate, Resolution.valueOf(resolution), codec),
             TrackChoice(audioIndex, subtitleIndex),
         )
     }
@@ -136,13 +141,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         else -> true
     }
 
-    private fun explain(e: IOException): String = when {
+    private fun explain(e: IOException, row: DownloadEntity): String = when {
         e is LowSpaceException -> "Not enough space"
         e is SourceChangedException -> "The video changed on the server"
         e is TranscodeRefusedException -> "The server could not convert this video"
         e is HttpException && e.code == 401 -> "Sign in again to continue"
         e is HttpException && e.code == 403 -> "Your account may not download this"
         e is HttpException && e.code == 404 -> "The video is no longer on the server"
+        e is HttpException && row.codec == VideoCodec.HEVC -> "The server could not make HEVC. Choose H.264 instead"
         else -> "The server stopped responding"
     }
 

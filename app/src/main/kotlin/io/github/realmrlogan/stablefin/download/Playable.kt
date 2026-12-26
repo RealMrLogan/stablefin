@@ -4,6 +4,7 @@ import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import java.util.Locale
 
@@ -15,6 +16,11 @@ interface Decoders {
     fun plays(video: VideoNeed): Boolean
 
     fun playsAudio(mime: String): Boolean
+}
+
+/** Whether a conversion to HEVC would play here, at the most detail this source can give. */
+fun Decoders.playsHevc(sourceWidth: Int? = null): Boolean = Quality.largestFor(sourceWidth).let {
+    plays(VideoNeed(MediaFormat.MIMETYPE_VIDEO_HEVC, null, it.maxWidth, it.height))
 }
 
 object DeviceDecoders : Decoders {

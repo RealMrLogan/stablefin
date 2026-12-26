@@ -3,6 +3,7 @@ package io.github.realmrlogan.stablefin.download
 import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Settings
@@ -21,6 +22,12 @@ data class DownloadChoice(
     fun expectedBytes(item: ItemEntity): Long =
         spec?.estimatedBytes(item.runtimeTicks) ?: item.sourceBytes ?: 0
 }
+
+/** Such as "720p" or "720p HEVC". H.264 is the usual case, so it goes without saying. */
+fun qualityLabel(resolution: String, codec: VideoCodec): String =
+    if (codec == VideoCodec.H264) resolution else "$resolution ${codec.label}"
+
+val TranscodeSpec.label: String get() = qualityLabel(resolution.label, codec)
 
 val ItemEntity.audioTracks: List<Track> get() = tracks.filter { it.kind == TrackKind.Audio }
 val ItemEntity.subtitleTracks: List<Track> get() = tracks.filter { it.kind == TrackKind.Subtitle }
@@ -41,7 +48,7 @@ fun Settings.usualChoice(item: ItemEntity): DownloadChoice {
     val range = Quality.sizeRange(item.runtimeTicks, item.sourceBytes)
     val bytes = usualBytes(item.runtimeTicks).coerceIn(range)
     return DownloadChoice(
-        spec = if (item.runtimeTicks > 0) Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth) else null,
+        spec = if (item.runtimeTicks > 0) Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth, keepResolution, codec) else null,
         audio = item.defaultAudio(audioLanguage),
         subtitle = item.subtitleIn(subtitleLanguage),
         onCard = saveToCard,

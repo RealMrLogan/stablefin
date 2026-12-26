@@ -6,11 +6,28 @@ import okhttp3.HttpUrl
 
 data class HlsSegment(val url: HttpUrl, val seconds: Double)
 
+/** What the server says it is making. Nulls mean that it did not say. */
+data class HlsVariant(val url: HttpUrl, val width: Int?, val height: Int?, val codec: VideoCodec?)
+
 object HlsPlaylist {
     /** Returns the first variant of a master playlist, or null if [text] already lists segments. */
-    fun firstVariant(text: String, base: HttpUrl): HttpUrl? {
-        if (!text.contains("#EXT-X-STREAM-INF")) return null
-        return entries(text).firstNotNullOfOrNull { base.resolve(it) }
+    fun firstVariant(text: String, base: HttpUrl): HlsVariant? {
+        val lines = text.lineSequence().map(String::trim).filter { it.isNotEmpty() }.toList()
+        val at = lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF") }
+        if (at < 0) return null
+        val url = lines.drop(at + 1).firstOrNull { !it.startsWith("#") }?.let(base::resolve) ?: return null
+        val size = RESOLUTION.find(lines[at])?.groupValues
+        val codecs = CODECS.find(lines[at])?.groupValues?.get(1).orEmpty()
+        return HlsVariant(
+            url = url,
+            width = size?.get(1)?.toInt(),
+            height = size?.get(2)?.toInt(),
+            codec = when {
+                "hvc1" in codecs || "hev1" in codecs -> VideoCodec.HEVC
+                "avc1" in codecs || "avc3" in codecs -> VideoCodec.H264
+                else -> null
+            },
+        )
     }
 
     fun segments(text: String, base: HttpUrl): List<HlsSegment> {
@@ -42,5 +59,6 @@ object HlsPlaylist {
         appendLine("#EXT-X-ENDLIST")
     }
 
-    private fun entries(text: String) = text.lineSequence().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
+    private val RESOLUTION = Regex("RESOLUTION=(\\d+)x(\\d+)")
+    private val CODECS = Regex("CODECS=\"([^\"]*)\"")
 }

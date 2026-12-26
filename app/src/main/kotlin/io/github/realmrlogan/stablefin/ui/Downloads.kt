@@ -1,22 +1,29 @@
 package io.github.realmrlogan.stablefin.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +45,7 @@ import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Volume
+import io.github.realmrlogan.stablefin.download.thisDevice
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -107,10 +115,12 @@ fun DownloadsScreen(model: DownloadsModel, initialTab: Int, onRules: () -> Unit,
 
 @Composable
 fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, actions: QueueActions) {
+    val window = currentWindow()
     var largestFirst by rememberSaveable { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PageHeader("Downloads", Modifier.padding(horizontal = 32.dp), beside = {
-            Segments(listOf("Queue", "On this tablet"), tab, onTab)
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 10.dp else 14.dp)) {
+        PageHeader("Downloads", Modifier.padding(horizontal = window.margin), beside = {
+            val width = if (window.isPhone) Modifier.fillMaxWidth() else Modifier
+            Segments(listOf("Queue", "On this $thisDevice"), tab, onTab, width, stretch = window.isPhone)
         }) {
             if (tab == 0 && state.queue.isNotEmpty()) {
                 val active = state.queue.any { it.download.state == DownloadState.Running || it.download.state == DownloadState.Queued }
@@ -131,14 +141,15 @@ fun DownloadsContent(state: DownloadsState, tab: Int, onTab: (Int) -> Unit, acti
 
 @Composable
 private fun Queue(state: DownloadsState, actions: QueueActions) {
+    val margin = currentWindow().margin
     if (state.queue.isEmpty()) {
-        Hint("Nothing is downloading", "Downloads you start appear here. You can pause them, or carry on after a break.", Modifier.padding(horizontal = 32.dp)) {
+        Hint("Nothing is downloading", "Downloads you start appear here. You can pause them, or carry on after a break.", Modifier.padding(horizontal = margin)) {
             ActionButton("Open the library", actions.library, emphasis = Emphasis.Main)
         }
         return
     }
     val running = state.queue.firstOrNull { it.download.state == DownloadState.Running }
-    LazyColumn(contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 24.dp)) {
+    LazyColumn(contentPadding = PaddingValues(start = margin, end = margin, bottom = 24.dp)) {
         if (running != null) item(key = "running") { Running(running, state.showTags, actions) }
         items(state.queue.filter { it !== running }, key = { it.download.itemId }) { row ->
             val isNext = row === state.queue.firstOrNull { it.download.state == DownloadState.Queued }
@@ -152,14 +163,14 @@ private fun Queue(state: DownloadsState, actions: QueueActions) {
             Rule()
         }
         item(key = "rules") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 val rules = state.rules
                 Words(
                     "Downloads run ${if (rules.wifiOnly) "on Wi-Fi only" else "on any network"}${if (rules.onlyWhileCharging) " while charging" else ""}, one at a time.",
                     Type.Body,
                     color = Tide.Mist,
                 )
-                Box(Modifier.height(48.dp).clickable(onClick = actions.rules), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = 48.dp).clickable(onClick = actions.rules), contentAlignment = Alignment.Center) {
                     Words("Change rules", Type.Strong.copy(textDecoration = TextDecoration.Underline))
                 }
             }
@@ -182,6 +193,34 @@ private fun RowArt(row: DownloadWithItem, tags: Map<String, String?>, modifier: 
 private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: QueueActions) {
     val download = row.download
     val title = Format.title(row.item)
+    val phone = currentWindow().isPhone
+    val audio = if (download.kind == DownloadKind.Converted) download.audioLabel?.substringBefore(" - ") else null
+    val about = listOfNotNull(
+        Format.quality(download).replaceFirstChar(Char::uppercase),
+        audio?.let { "$it audio" },
+        if (phone) null else "saving to ${Format.place(download)}",
+    ).joinToString(", ")
+    if (phone) {
+        Panel(Modifier.fillMaxWidth().padding(bottom = 4.dp), PaddingValues(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RowArt(row, tags, Modifier.size(50.dp, 75.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Words(title, Type.Section, maxLines = 2)
+                        Words(about, Type.Label, color = Tide.Mist, maxLines = 2)
+                    }
+                    IconAction(Icons.Pause, "Pause $title", { actions.pause(download.itemId) })
+                    IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
+                }
+                ProgressBar(download.fraction, height = 12.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Words("${Format.size(download.bytes)} so far, ${Format.expected(download)}", Type.Strong)
+                    Words(pace(row), Type.Label, color = Tide.Mist)
+                }
+            }
+        }
+        return
+    }
     Panel(Modifier.fillMaxWidth().padding(bottom = 8.dp), PaddingValues(20.dp, 18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             RowArt(row, tags, Modifier.size(98.dp, 147.dp))
@@ -189,14 +228,7 @@ private fun Running(row: DownloadWithItem, tags: Map<String, String?>, actions: 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Words(title, Type.Panel, maxLines = 1)
-                        val audio = if (download.kind == DownloadKind.Converted) download.audioLabel?.substringBefore(" - ") else null
-                        Words(
-                            listOfNotNull(Format.quality(download).replaceFirstChar(Char::uppercase), audio?.let { "$it audio" }, "saving to ${Format.place(download)}")
-                                .joinToString(", "),
-                            Type.Body,
-                            color = Tide.Mist,
-                            maxLines = 1,
-                        )
+                        Words(about, Type.Body, color = Tide.Mist, maxLines = 1)
                     }
                     IconAction(Icons.Pause, "Pause $title", { actions.pause(download.itemId) })
                     IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
@@ -222,22 +254,32 @@ private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags:
     val download = row.download
     val title = Format.title(row.item)
     val size = "${Format.expected(download)}${if (download.kind == DownloadKind.Converted) " at ${download.qualityLabel}" else ""}"
-    Row(Modifier.height(88.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    val phone = currentWindow().isPhone
+    val lines = if (phone) 2 else 1
+    Row(Modifier.heightIn(min = 88.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
         RowArt(row, tags, Modifier.size(44.dp, 66.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Words(title, Type.Row, maxLines = 1)
+            Words(title, Type.Row, maxLines = lines)
             when (download.state) {
                 DownloadState.Failed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MarkBadge(Mark.Problem, size = 22.dp)
-                    Words("${download.error ?: "Something went wrong"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = 1)
+                    Words("${download.error ?: "Something went wrong"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = lines + 1)
                 }
-                DownloadState.Paused -> Words("Paused. ${Format.size(download.bytes)} so far, $size", Type.Body, color = Tide.Mist, maxLines = 1)
-                else -> Words("$turn. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Mist, maxLines = 1)
+                DownloadState.Paused -> Words("Paused. ${Format.size(download.bytes)} so far, $size", Type.Body, color = Tide.Mist, maxLines = lines)
+                else -> Words("$turn. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Mist, maxLines = lines)
             }
         }
         when (download.state) {
-            DownloadState.Failed -> ActionButton("Try again", { actions.resume(download.itemId) }, icon = Icons.Retry)
-            DownloadState.Paused -> ActionButton("Resume", { actions.resume(download.itemId) })
+            DownloadState.Failed -> if (phone) {
+                IconAction(Icons.Retry, "Try $title again", { actions.resume(download.itemId) })
+            } else {
+                ActionButton("Try again", { actions.resume(download.itemId) }, icon = Icons.Retry)
+            }
+            DownloadState.Paused -> if (phone) {
+                IconAction(Icons.Play, "Resume $title", { actions.resume(download.itemId) })
+            } else {
+                ActionButton("Resume", { actions.resume(download.itemId) })
+            }
             else -> if (!isNext) IconAction(Icons.Up, "Download $title next", { actions.first(download.itemId) })
         }
         IconAction(Icons.Close, "Cancel $title", { actions.remove(listOf(download.itemId)) })
@@ -271,7 +313,7 @@ private fun grouped(rows: List<DownloadWithItem>): List<StoredGroup> = rows
             },
             isWatched = watched == group.size,
             quality = group.map { it.download.qualityLabel }.distinct().singleOrNull() ?: "Mixed",
-            place = group.map { if (it.download.onCard) "microSD" else "Tablet" }.distinct().singleOrNull() ?: "Both",
+            place = group.map { if (it.download.onCard) "microSD" else thisDevice.replaceFirstChar(Char::uppercase) }.distinct().singleOrNull() ?: "Both",
             bytes = group.sumOf { it.download.bytes },
         )
     }
@@ -282,51 +324,93 @@ private fun Storage(state: DownloadsState, largestFirst: Boolean, actions: Queue
         grouped(state.finished).let { all -> if (largestFirst) all.sortedByDescending { it.bytes } else all.sortedBy { it.title.lowercase(Locale.ROOT) } }
     }
     var picked by remember { mutableStateOf(emptySet<String>()) }
-    Column(modifier.padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            state.volumes.sortedByDescending { it.isCard }.forEach { volume ->
-                VolumePanel(volume, state.finished.filter { it.download.onCard == volume.isCard }.sumOf { it.download.bytes }, Modifier.weight(1f))
+    val window = currentWindow()
+    val margin = window.margin
+    // On a phone the buttons for the selection take the place of the navigation. Back clears the selection.
+    val hideNavigation = LocalHideNavigation.current
+    DisposableEffect(window.isPhone && picked.isNotEmpty()) {
+        hideNavigation.value = window.isPhone && picked.isNotEmpty()
+        onDispose { hideNavigation.value = false }
+    }
+    BackHandler(picked.isNotEmpty()) { picked = emptySet() }
+    val list = rememberLazyListState()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f), list, PaddingValues(start = margin, end = margin, bottom = 12.dp)) {
+            item(key = "volumes") {
+                Volumes(state)
+                if (groups.isEmpty()) Hint("Nothing on this $thisDevice yet", "Finished downloads are listed here with their size.")
             }
-        }
-        if (groups.isEmpty()) {
-            Hint("Nothing on this tablet yet", "Finished downloads are listed here with their size.")
-            return@Column
-        }
-        LazyColumn(Modifier.weight(1f)) {
             items(groups, key = { it.ids.first() }) { group ->
                 val on = picked.containsAll(group.ids)
                 Row(
-                    Modifier.fillMaxWidth().height(54.dp).toggleable(on, role = Role.Checkbox) { checked ->
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Checkbox) { checked ->
                         picked = if (checked) picked + group.ids else picked - group.ids.toSet()
                     },
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (window.isPhone) 6.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { CheckSquare(on) }
-                    Words(group.title, Type.Row, Modifier.weight(2.6f), maxLines = 1)
-                    Words(group.watched, Type.Body, Modifier.weight(1f), maxLines = 1)
-                    Words(group.quality, Type.Body, Modifier.weight(0.8f), maxLines = 1)
-                    Words(group.place, Type.Body, Modifier.weight(0.8f), maxLines = 1)
+                    if (window.isPhone || window.largeText) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Words(group.title, Type.Row, maxLines = 1)
+                            val place = if (state.volumes.size > 1) ", ${group.place}" else ""
+                            Words("${group.watched}, ${group.quality}$place", Type.Label, color = Tide.Mist, maxLines = 1)
+                        }
+                    } else {
+                        Words(group.title, Type.Row, Modifier.weight(2.6f), maxLines = 1)
+                        Words(group.watched, Type.Body, Modifier.weight(1f), maxLines = 1)
+                        Words(group.quality, Type.Body, Modifier.weight(0.9f), maxLines = 1)
+                        Words(group.place, Type.Body, Modifier.weight(0.8f), maxLines = 1)
+                    }
                     Words(Format.size(group.bytes), Type.Strong)
                 }
                 Rule()
             }
         }
-        Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionButton("Select watched", { picked = groups.filter { it.isWatched }.flatMap { it.ids }.toSet() }, emphasis = Emphasis.Outline)
+        if (groups.isEmpty() || (window.isPhone && picked.isEmpty())) return@Column
+        val bytes = state.finished.filter { it.item.id in picked }.sumOf { it.download.bytes }
+        val pickWatched = { picked = groups.filter { it.isWatched }.flatMap { it.ids }.toSet() }
+        val remove = {
+            actions.remove(picked.toList())
+            picked = emptySet()
+        }
+        if (window.isPhone) {
+            Row(
+                Modifier.fillMaxWidth().background(Tide.Hull).navigationBarsPadding().padding(margin, 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconAction(Icons.Close, "Clear the selection", { picked = emptySet() })
+                ActionButton("Watched", pickWatched, emphasis = Emphasis.Outline)
+                ActionButton("Free ${Format.size(bytes)}", remove, Modifier.weight(1f), Emphasis.Main, Icons.Trash)
+            }
+            return@Column
+        }
+        Row(
+            Modifier.padding(start = margin, end = margin, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActionButton("Select watched", pickWatched, emphasis = Emphasis.Outline)
             ActionButton("Clear", { picked = emptySet() }, emphasis = Emphasis.Outline)
-            val bytes = state.finished.filter { it.item.id in picked }.sumOf { it.download.bytes }
             Words(if (picked.isEmpty()) "" else "Frees ${Format.size(bytes)}", Type.Strong, Modifier.weight(1f).padding(start = 8.dp))
-            ActionButton(
-                "Remove",
-                {
-                    actions.remove(picked.toList())
-                    picked = emptySet()
-                },
-                emphasis = Emphasis.Main,
-                icon = Icons.Trash,
-                enabled = picked.isNotEmpty(),
-            )
+            ActionButton("Remove", remove, emphasis = Emphasis.Main, icon = Icons.Trash, enabled = picked.isNotEmpty())
+        }
+    }
+}
+
+/** One below the other on a phone, side by side elsewhere. */
+@Composable
+private fun Volumes(state: DownloadsState) {
+    val panels = state.volumes.sortedByDescending { it.isCard }
+        .map { volume -> volume to state.finished.filter { it.download.onCard == volume.isCard }.sumOf { it.download.bytes } }
+    if (currentWindow().isPhone) {
+        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            panels.forEach { (volume, mine) -> VolumePanel(volume, mine, Modifier.fillMaxWidth()) }
+        }
+    } else {
+        Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            panels.forEach { (volume, mine) -> VolumePanel(volume, mine, Modifier.weight(1f)) }
         }
     }
 }

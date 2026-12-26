@@ -1,5 +1,8 @@
 package io.github.realmrlogan.stablefin.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,24 +15,36 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
 import io.github.realmrlogan.stablefin.Graph
+import io.github.realmrlogan.stablefin.core.Resolution
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
+import io.github.realmrlogan.stablefin.download.DeviceDecoders
+import io.github.realmrlogan.stablefin.download.playsHevc
+import io.github.realmrlogan.stablefin.download.thisDevice
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -38,6 +53,7 @@ class SettingsModel(private val graph: Graph) : ViewModel() {
     val rules: StateFlow<Settings> = graph.settings.settings
     val server: String get() = graph.settings.lastServer
     val hasCard: Boolean = graph.volumes.all().any { it.isCard }
+    val offersHevc: Boolean = DeviceDecoders.playsHevc()
 
     fun change(edit: (Settings) -> Settings) {
         val before = rules.value
@@ -51,66 +67,150 @@ class SettingsModel(private val graph: Graph) : ViewModel() {
     fun signOut() = graph.signOut()
 }
 
+enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback("Playback"), Account("Server and account"), About("About") }
+
+/** [open] is the section to show first, for links from other pages. */
 @Composable
-fun SettingsScreen(model: SettingsModel) {
+fun SettingsScreen(model: SettingsModel, open: SettingsSection? = null) {
     val rules by model.rules.collectAsStateWithLifecycle()
-    SettingsContent(rules, model.server, model.hasCard, model::change, model::signOut)
+    var section by rememberSaveable { mutableStateOf(open) }
+    val facts = SettingsFacts(model.server, model.hasCard, model.offersHevc)
+    SettingsContent(rules, facts, section, { section = it }, model::change, model::signOut)
 }
+
+data class SettingsFacts(val server: String, val hasCard: Boolean, val offersHevc: Boolean)
 
 private val sizes = listOf(300, 500, 750, 1000, 1500, 2000, 3000, 4000)
 private val languages = listOf(null, "eng", "spa", "fre", "ger", "ita", "jpn", "kor", "por", "chi", "rus", "ara", "hin")
 private val reserves = listOf(1, 2, 5, 10)
 
+private val resolutions = listOf(null, Resolution.P1080, Resolution.P720, Resolution.P480)
+
+/** The list of sections and the open one side by side where there is room, and one after the other elsewhere. */
 @Composable
-fun SettingsContent(rules: Settings, server: String, hasCard: Boolean, onChange: ((Settings) -> Settings) -> Unit, onSignOut: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(32.dp, 24.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Column(Modifier.widthIn(max = 860.dp)) {
-            PageHeader("Settings")
-            Heading("What to download")
-            Setting("Usual size", "A 2-hour movie comes to about ${Format.size(rules.megabytesPerHour * 2_000_000L)}") {
-                Picker(
-                    (sizes + rules.megabytesPerHour).distinct().sorted(),
-                    rules.megabytesPerHour,
-                    { "%.1f GB per hour".format(Locale.ROOT, it / 1000.0) },
-                    { size -> onChange { it.copy(megabytesPerHour = size) } },
-                )
-            }
-            Setting("Audio") {
-                Picker(languages, rules.audioLanguage, { languageName(it) ?: "Original language" }, { a -> onChange { it.copy(audioLanguage = a) } })
-            }
-            Setting("Subtitles") {
-                Picker(languages, rules.subtitleLanguage, { languageName(it) ?: "Off" }, { s -> onChange { it.copy(subtitleLanguage = s) } })
-            }
-            if (hasCard) {
-                Setting("Save to", "Uses tablet storage if the card is missing") {
-                    Picker(listOf(true, false), rules.saveToCard, { if (it) "microSD card" else "Tablet storage" }, { c -> onChange { it.copy(saveToCard = c) } })
-                }
-            }
-            Heading("When to download")
-            Toggle("Wi-Fi only", rules.wifiOnly) { on -> onChange { it.copy(wifiOnly = on) } }
-            Toggle("Only while charging", rules.onlyWhileCharging) { on -> onChange { it.copy(onlyWhileCharging = on) } }
-            Setting("Always keep free", "Downloads stop before the space runs out") {
-                Picker(reserves, rules.keepFreeGigabytes, { "$it GB" }, { gb -> onChange { it.copy(keepFreeGigabytes = gb) } })
-            }
-            Heading("Watching")
-            Setting("Video player", "Stablefin has larger buttons and a screen lock") {
-                Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } })
-            }
-            Heading("Server and account")
-            SignOut(server, onSignOut)
-            Heading("About")
-            Words("Stablefin ${BuildConfig.VERSION_NAME}", Type.Body, Modifier.padding(vertical = 12.dp), color = Tide.Mist)
+fun SettingsContent(
+    rules: Settings,
+    facts: SettingsFacts,
+    section: SettingsSection?,
+    onSection: (SettingsSection?) -> Unit,
+    onChange: ((Settings) -> Settings) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val window = currentWindow()
+    val page = @Composable { open: SettingsSection ->
+        when (open) {
+            SettingsSection.Downloads -> DownloadRules(rules, facts, onChange)
+            SettingsSection.Playback -> Playback(rules, onChange)
+            SettingsSection.Account -> SignOut(facts.server, onSignOut)
+            SettingsSection.About -> Words("Stablefin ${BuildConfig.VERSION_NAME}", Type.Body, Modifier.padding(vertical = 12.dp), color = Tide.Mist)
         }
+    }
+    if (window.isWide) {
+        val open = section ?: SettingsSection.Downloads
+        Row(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(Modifier.width(250.dp).verticalScroll(rememberScrollState()).padding(start = 28.dp, top = window.top), Arrangement.spacedBy(4.dp)) {
+                Words("Settings", Type.Screen, Modifier.padding(bottom = 14.dp))
+                SettingsSection.entries.forEach { SectionRow(it, it == open) { onSection(it) } }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 36.dp, end = 40.dp, top = window.top, bottom = 24.dp)) {
+                Column(Modifier.widthIn(max = 860.dp)) { page(open) }
+            }
+        }
+        return
+    }
+    BackHandler(section != null) { onSection(null) }
+    // A new scroll position for each section, so that opening one starts at its top.
+    key(section) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(window.margin, window.top)) {
+            if (section == null) {
+                Words("Settings", if (window.isPhone) Type.PhoneScreen else Type.Screen, Modifier.padding(bottom = 8.dp))
+                SettingsSection.entries.forEach {
+                    SectionRow(it, false) { onSection(it) }
+                    Rule()
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconAction(Icons.Back, "Back to settings", { onSection(null) })
+                    Words(section.label, if (window.isPhone) Type.PhoneScreen else Type.Screen)
+                }
+                page(section)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionRow(section: SettingsSection, on: Boolean, onClick: () -> Unit) {
+    val wide = currentWindow().isWide
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (wide) 52.dp else 60.dp).clip(RoundedCornerShape(Tide.ControlRadius))
+            .background(if (on) Tide.Deck else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { selected = on }
+            .padding(horizontal = if (wide) 18.dp else 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Words(section.label, if (wide) Type.Button else Type.Row, color = if (on || !wide) Tide.Foam else Tide.Mist)
+    }
+}
+
+@Composable
+private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Settings) -> Settings) -> Unit) {
+    Heading("What to download")
+    Setting("Usual size", "A 2-hour movie is ${Format.size(rules.megabytesPerHour * 2_000_000L)} at most") {
+        Picker(
+            (sizes + rules.megabytesPerHour).distinct().sorted(),
+            rules.megabytesPerHour,
+            { "%.1f GB per hour".format(Locale.ROOT, it / 1000.0) },
+            { size -> onChange { it.copy(megabytesPerHour = size) } },
+            spoken = "Usual size",
+        )
+    }
+    Setting("Resolution", "Automatic picks what looks best at the size") {
+        Picker(resolutions, rules.keepResolution, ::resolutionLabel, { keep -> onChange { it.copy(keepResolution = keep) } }, spoken = "Resolution")
+    }
+    if (facts.offersHevc) {
+        Setting("Video format", "HEVC looks better at small sizes, but takes the server longer") {
+            Picker(VideoCodec.entries, rules.codec, { it.label }, { codec -> onChange { it.copy(codec = codec) } }, spoken = "Video format")
+        }
+    }
+    Setting("Audio") {
+        Picker(languages, rules.audioLanguage, { languageName(it) ?: "Original language" }, { a -> onChange { it.copy(audioLanguage = a) } }, spoken = "Audio")
+    }
+    Setting("Subtitles") {
+        Picker(languages, rules.subtitleLanguage, { languageName(it) ?: "Off" }, { s -> onChange { it.copy(subtitleLanguage = s) } }, spoken = "Subtitles")
+    }
+    if (facts.hasCard) {
+        val storage = "$thisDevice storage"
+        Setting("Save to", "Uses $storage if the card is missing") {
+            Picker(
+                listOf(true, false),
+                rules.saveToCard,
+                { if (it) "microSD card" else storage.replaceFirstChar(Char::uppercase) },
+                { c -> onChange { it.copy(saveToCard = c) } },
+                spoken = "Save to",
+            )
+        }
+    }
+    Heading("When to download")
+    Toggle("Wi-Fi only", rules.wifiOnly) { on -> onChange { it.copy(wifiOnly = on) } }
+    Toggle("Only while charging", rules.onlyWhileCharging) { on -> onChange { it.copy(onlyWhileCharging = on) } }
+    Setting("Always keep free", "Downloads stop before the space runs out") {
+        Picker(reserves, rules.keepFreeGigabytes, { "$it GB" }, { gb -> onChange { it.copy(keepFreeGigabytes = gb) } }, spoken = "Always keep free")
+    }
+}
+
+@Composable
+private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+    Setting("Video player", "Stablefin has larger buttons and a screen lock") {
+        Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } }, spoken = "Video player")
     }
 }
 
 @Composable
 private fun SignOut(server: String, onSignOut: () -> Unit) {
     var sure by rememberSaveable { mutableStateOf(false) }
-    Setting(server.ifEmpty { "Not connected" }, if (sure) "This also removes every download from this tablet." else null, controlWidth = 340) {
+    Setting(server.ifEmpty { "Not connected" }, if (sure) "This also removes every download from this $thisDevice." else null, controlWidth = 340.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
             if (sure) {
                 ActionButton("Keep", { sure = false }, emphasis = Emphasis.Outline)
@@ -125,14 +225,30 @@ private fun SignOut(server: String, onSignOut: () -> Unit) {
 @Composable
 private fun Heading(text: String) = Words(text, Type.Section, Modifier.padding(top = 24.dp, bottom = 4.dp))
 
+/** The control goes below the words where both would not fit in a row. */
 @Composable
-private fun Setting(title: String, detail: String? = null, controlWidth: Int = 230, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+private fun Setting(title: String, detail: String? = null, controlWidth: Dp? = null, control: @Composable () -> Unit) {
+    val window = currentWindow()
+    val words = @Composable { modifier: Modifier ->
+        Column(modifier) {
             Words(title, Type.Row)
             if (detail != null) Words(detail, Type.Label, color = Tide.Mist)
         }
-        Column(Modifier.width(controlWidth.dp)) { control() }
+    }
+    if (window.largeText || (window.isPhone && controlWidth != null)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words(Modifier)
+            control()
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            words(Modifier.weight(1f))
+            Column(Modifier.width(controlWidth ?: if (window.isPhone) 180.dp else 230.dp)) { control() }
+        }
     }
     Rule()
 }

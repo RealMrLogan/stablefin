@@ -5,9 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
@@ -32,17 +44,15 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Draws every screen with sample data, to compare with the art board. Images land in app/build/outputs/screens. */
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = TestApp::class, qualifiers = "w1280dp-h800dp-land-hdpi")
-class ScreenshotTest {
+abstract class Screens(private val shape: String) {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun shoot(name: String, tab: Tab? = null, online: Boolean = true, content: @Composable () -> Unit) {
+    protected fun shoot(name: String, tab: Tab? = null, online: Boolean = true, content: @Composable () -> Unit) {
         rule.setContent {
             StablefinTheme { Box(Modifier.fillMaxSize().background(Tide.Deep)) { Shell(tab, online, {}, content) } }
         }
-        rule.onRoot().captureRoboImage("build/outputs/screens/$name.png")
+        rule.onRoot().captureRoboImage("build/outputs/screens/$shape$name.png")
     }
 
     private val hour = 36_000_000_000L
@@ -90,10 +100,6 @@ class ScreenshotTest {
 
     @Test fun home() = shoot("Main", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
 
-    @Test
-    @Config(qualifiers = "w800dp-h1280dp-port-hdpi")
-    fun homePortrait() = shoot("HomePortrait", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
-
     @Test fun library() = shoot("Library", Tab.Library) {
         val marks = listOf(Mark.OnTablet, Mark.Downloading(0.6f), null, Mark.Problem, Mark.PartOfShow(4, 6), null, null)
         val cells = List(30) { PosterCell("$it", "Movie number $it", "${1950 + it}", null, mark = marks[it % marks.size]) }
@@ -104,7 +110,9 @@ class ScreenshotTest {
         DetailContent(DetailState(charade, null, Settings().usualChoice(charade), true), {}, {}, {}, {}, {})
     }
 
-    @Test fun chooseSize() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet), {}, {}, {}, {}) }
+    @Test fun chooseSize() = choose()
+
+    protected fun choose() = shoot("Download") { ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet), {}, {}, {}, {}) }
 
     @Test fun chooseQuality() = shoot("DownloadQuality") {
         ChooseContent(chooseState(charade, Settings(), volumes, SimpleTablet).copy(by = ChooseBy.Quality), {}, {}, {}, {})
@@ -120,7 +128,7 @@ class ScreenshotTest {
             charade.copy(id = "e$it", type = ItemType.Episode, name = "Episode title $it", seriesId = "p1", season = 1, episode = it + 1, runtimeTicks = hour * 35 / 60, sourceBytes = 3_000_000_000)
         }
         val marks = List(4) { io.github.realmrlogan.stablefin.data.DownloadMark("e$it", "p1", DownloadState.Done, 1f) }
-        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true), {}, {}, {}, {})
+        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true, SimpleTablet), {}, {}, {}, {})
     }
 
     private val queue = listOf(
@@ -135,11 +143,15 @@ class ScreenshotTest {
         DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 0, {}, QueueActions())
     }
 
-    @Test fun storage() = shoot("Storage", Tab.Downloads) {
+    @Test fun storage() = shoot("Storage", Tab.Downloads, content = storagePage)
+
+    protected val storagePage = @Composable {
         DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), 1, {}, QueueActions())
     }
 
-    @Test fun settings() = shoot("Settings", Tab.Settings) { SettingsContent(Settings(), "http://192.168.1.20:8096", true, {}, {}) }
+    private val facts = SettingsFacts("http://192.168.1.20:8096", hasCard = true, offersHevc = true)
+
+    @Test fun settings() = shoot("Settings", Tab.Settings) { SettingsContent(Settings(), facts, null, {}, {}, {}) }
 
     @Test fun player() = shoot("Player") {
         PlayerControls(
@@ -149,3 +161,62 @@ class ScreenshotTest {
         )
     }
 }
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w1280dp-h800dp-land-hdpi")
+class ScreenshotTest : Screens("")
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w390dp-h820dp-port-xhdpi")
+class PhoneScreenshotTest : Screens("Phone") {
+    @Test fun settingsSection() = shoot("SettingsDownloads", Tab.Settings) {
+        SettingsContent(Settings(), SettingsFacts("http://192.168.1.20:8096", hasCard = false, offersHevc = true), SettingsSection.Downloads, {}, {}, {})
+    }
+
+    @Test fun downloadButtonIsAlwaysInView() {
+        choose()
+        rule.onNodeWithText("Download up to", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun selectingReplacesTheNavigation() {
+        storage()
+        rule.onNodeWithText("Search").assertIsDisplayed()
+        rule.onNodeWithText("Nosferatu").performClick()
+        rule.onNodeWithText("Free 1.6 GB").assertIsDisplayed()
+        rule.onNodeWithText("Search").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Clear the selection").performClick()
+        rule.onNodeWithText("Search").assertIsDisplayed()
+    }
+
+    @Test fun turningThePhoneKeepsTheSelection() {
+        var sideways by mutableStateOf(false)
+        val window = object : WindowInfo {
+            override val isWindowFocused = true
+            override val containerSize get() = if (sideways) IntSize(1688, 780) else IntSize(780, 1640)
+        }
+        rule.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) { StablefinTheme { Shell(Tab.Downloads, true, {}) { storagePage() } } }
+        }
+        rule.onNodeWithText("Nosferatu").performClick()
+        sideways = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Frees 1.6 GB").assertExists()
+    }
+}
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 2f)
+class LargeTextScreenshotTest : Screens("LargeText") {
+    @Test fun downloadButtonCanBeReached() {
+        choose()
+        rule.onNodeWithText("Download up to", substring = true).performScrollTo().assertIsDisplayed()
+    }
+}
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w844dp-h390dp-land-xhdpi")
+class SidewaysScreenshotTest : Screens("Sideways")
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class, qualifiers = "w800dp-h1280dp-port-hdpi")
+class UprightScreenshotTest : Screens("Upright")

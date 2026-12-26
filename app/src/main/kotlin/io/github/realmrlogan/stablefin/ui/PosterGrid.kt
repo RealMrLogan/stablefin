@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -40,11 +40,14 @@ fun PosterGrid(
     padding: PaddingValues = PaddingValues(),
     header: (@Composable LazyGridItemScope.() -> Unit)? = null,
 ) {
+    val window = currentWindow()
+    val gap = if (window.isPhone) 12.dp else 20.dp
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(132.dp),
+        // Three posters across on a phone, five on an upright tablet and seven on a wide one. Fewer when the text is large.
+        columns = GridCells.Adaptive(if (window.largeText) 150.dp else if (window.isPhone) 100.dp else 128.dp),
         modifier = modifier.fillMaxSize(),
         contentPadding = padding,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }, contentType = "header", content = header)
@@ -56,7 +59,7 @@ fun PosterGrid(
 private fun PosterCard(cell: PosterCell, onClick: () -> Unit) {
     Column(Modifier.clickable(onClickLabel = "Open", onClick = onClick)) {
         Box {
-            PosterArt(cell.id, cell.tag, cell.title, Modifier.fillMaxWidth().height(Tide.PosterHeight))
+            PosterArt(cell.id, cell.tag, cell.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
             cell.mark?.let { MarkBadge(it, Modifier.align(Alignment.BottomEnd).padding(8.dp)) }
             cell.selected?.let { CheckSquare(it, Modifier.align(Alignment.TopStart).padding(8.dp)) }
         }

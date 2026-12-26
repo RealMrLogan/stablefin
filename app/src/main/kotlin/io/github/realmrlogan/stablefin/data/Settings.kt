@@ -2,7 +2,9 @@ package io.github.realmrlogan.stablefin.data
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.Session
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,9 @@ data class Settings(
     val audioLanguage: String? = null,
     /** Null means no subtitles. */
     val subtitleLanguage: String? = null,
+    /** Null fits the resolution to the size. */
+    val keepResolution: Resolution? = null,
+    val codec: VideoCodec = VideoCodec.H264,
     val saveToCard: Boolean = true,
     val wifiOnly: Boolean = true,
     val onlyWhileCharging: Boolean = false,

@@ -5,6 +5,7 @@ import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
+import io.github.realmrlogan.stablefin.download.thisDevice
 import java.util.Locale
 
 object Format {
@@ -63,7 +64,7 @@ object Format {
 
     fun timeLeft(item: Poster): String = "${duration((item.runtimeTicks - item.positionTicks).coerceAtLeast(0))} left"
 
-    fun place(download: DownloadEntity) = if (download.onCard) "microSD" else "tablet storage"
+    fun place(download: DownloadEntity) = if (download.onCard) "microSD" else "$thisDevice storage"
 
     /** The server treats the bitrate as a limit, so a converted file can only come out smaller. */
     fun expected(download: DownloadEntity): String =

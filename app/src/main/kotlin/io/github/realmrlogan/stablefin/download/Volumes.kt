@@ -2,11 +2,16 @@ package io.github.realmrlogan.stablefin.download
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Resources
 import android.os.Environment
 import java.io.File
 
+/** What to call this device in the app's texts. Reads the whole screen, so split screen does not change it. */
+val thisDevice: String
+    get() = if (Resources.getSystem().configuration.smallestScreenWidthDp < 600) "phone" else "tablet"
+
 data class Volume(val root: File, val isCard: Boolean, val freeBytes: Long, val totalBytes: Long) {
-    val label: String get() = if (isCard) "microSD card" else "Tablet storage"
+    val label: String get() = if (isCard) "microSD card" else "$thisDevice storage".replaceFirstChar(Char::uppercase)
 }
 
 /** App-specific folders need no permission and are removed with the app. */

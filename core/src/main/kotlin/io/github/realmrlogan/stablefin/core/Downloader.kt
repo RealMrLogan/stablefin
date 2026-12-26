@@ -38,7 +38,11 @@ data class DownloadProgress(
     val remainingMs: Long? = null,
 )
 
-data class DownloadedMedia(val mediaFile: File, val subtitleFile: File?, val bytes: Long)
+/** [made] is what the server really made, which can differ from what it was asked for. Null for original files. */
+data class DownloadedMedia(val mediaFile: File, val subtitleFile: File?, val bytes: Long, val made: MadeVideo? = null)
+
+@Serializable
+data class MadeVideo(val width: Int, val height: Int, val codec: VideoCodec)
 
 class LowSpaceException : IOException("Not enough free space")
 
@@ -70,25 +74,26 @@ class Downloader(
     // region Converted files
 
     @Serializable
-    private data class Manifest(val key: String, val durations: List<Double>)
+    private data class Manifest(val key: String, val durations: List<Double>, val made: MadeVideo? = null)
 
-    private class OpenTranscode(val playSessionId: String, val segments: List<HlsSegment>)
+    private class OpenTranscode(val playSessionId: String, val segments: List<HlsSegment>, val made: MadeVideo?)
 
     private suspend fun converted(
         request: DownloadRequest.Converted,
         folder: File,
         onProgress: suspend (DownloadProgress) -> Unit,
     ): DownloadedMedia {
-        val key = "${request.itemId}|${request.spec}|${request.tracks}"
+        val key = keyOf(request)
         finished(folder, key, request.tracks.subtitleIndex != null)?.let { return it }
         var transcode: OpenTranscode? = null
         try {
-            var durations: List<Double> = emptyList()
+            var manifest = Manifest(key, emptyList())
             retrying {
                 transcode = open(request)
-                durations = transcode!!.segments.map { it.seconds }
+                manifest = Manifest(key, transcode!!.segments.map { it.seconds }, transcode!!.made)
             }
-            prepareFolder(folder, Manifest(key, durations))
+            prepareFolder(folder, manifest)
+            val durations = manifest.durations
 
             val total = durations.sum()
             var bytes = 0L
@@ -107,7 +112,7 @@ class Downloader(
                     }) {
                         if (!hasSpace()) throw LowSpaceException()
                         val current = transcode ?: open(request).also { transcode = it }
-                        if (current.segments.size != durations.size) throw SourceChangedException()
+                        if (current.segments.size != durations.size || !fits(manifest.made, current.made)) throw SourceChangedException()
                         fetchSegment(current.segments[index].url, file)
                     }
                     fetchedSeconds += durations[index]
@@ -135,7 +140,7 @@ class Downloader(
             }
             val playlist = File(folder, PLAYLIST)
             writeAtomically(playlist, HlsPlaylist.local(durations, ::segmentName))
-            return DownloadedMedia(playlist, subtitle, folderSize(folder))
+            return DownloadedMedia(playlist, subtitle, folderSize(folder), manifest.made)
         } finally {
             transcode?.let { close(it) }
         }
@@ -144,21 +149,35 @@ class Downloader(
     /** The playlist is written last, so with it in place nothing is left to ask the server. */
     private fun finished(folder: File, key: String, wantsSubtitles: Boolean): DownloadedMedia? {
         val playlist = File(folder, PLAYLIST).takeIf { it.isFile } ?: return null
-        if (readManifest(folder)?.key != key) return null
-        return DownloadedMedia(playlist, File(folder, SUBTITLE).takeIf { wantsSubtitles }, folderSize(folder))
+        val manifest = readManifest(folder)?.takeIf { it.key == key } ?: return null
+        return DownloadedMedia(playlist, File(folder, SUBTITLE).takeIf { wantsSubtitles }, folderSize(folder), manifest.made)
     }
 
     private suspend fun open(request: DownloadRequest.Converted): OpenTranscode {
         val started = client.startTranscode(request.itemId, request.spec, request.tracks)
         var url = started.playlistUrl
         var text = client.text(url)
-        HlsPlaylist.firstVariant(text, url)?.let {
-            url = it
-            text = client.text(it)
+        val variant = HlsPlaylist.firstVariant(text, url)
+        if (variant != null) {
+            url = variant.url
+            text = client.text(url)
         }
         val segments = HlsPlaylist.segments(text, url)
         if (segments.isEmpty()) throw IOException("The server returned an empty playlist")
-        return OpenTranscode(started.playSessionId, segments)
+        return OpenTranscode(started.playSessionId, segments, variant?.toMade())
+    }
+
+    private fun HlsVariant.toMade(): MadeVideo? {
+        return MadeVideo(width ?: return null, height ?: return null, codec ?: return null)
+    }
+
+    /** Spells out the parts, so that a new version of the app still recognizes what an older one has saved. */
+    private fun keyOf(request: DownloadRequest.Converted): String {
+        val spec = request.spec
+        val video = "TranscodeSpec(videoBitrate=${spec.videoBitrate}, audioBitrate=${spec.audioBitrate}, resolution=${spec.resolution})"
+        val tracks = "TrackChoice(audioIndex=${request.tracks.audioIndex}, subtitleIndex=${request.tracks.subtitleIndex})"
+        val codec = if (spec.codec == VideoCodec.H264) "" else "|${spec.codec}"
+        return "${request.itemId}|$video|$tracks$codec"
     }
 
     /** Tells the server to stop converting, even when this download was just cancelled. */
@@ -185,10 +204,24 @@ class Downloader(
     }
 
     private fun prepareFolder(folder: File, manifest: Manifest) {
-        if (readManifest(folder) == manifest) return
+        val saved = readManifest(folder)
+        if (saved != null && saved.key == manifest.key && saved.durations == manifest.durations && fits(saved.made, manifest.made)) {
+            if (saved.made == null) writeAtomically(File(folder, MANIFEST), JellyfinJson.encodeToString(manifest))
+            return
+        }
         // Different choices, or the video changed on the server: old pieces no longer fit.
         folder.listFiles()?.forEach { it.delete() }
         writeAtomically(File(folder, MANIFEST), JellyfinJson.encodeToString(manifest))
+    }
+
+    /**
+     * Pieces of different videos cannot be joined. The first test version did not note what was made. Its pieces are
+     * as asked up to 720p, but where it asked for 1080p the server often made less.
+     */
+    private fun fits(saved: MadeVideo?, now: MadeVideo?) = when {
+        now == null -> true
+        saved == null -> now.height <= Resolution.P720.height
+        else -> saved == now
     }
 
     private fun readManifest(folder: File): Manifest? = File(folder, MANIFEST).takeIf { it.isFile }

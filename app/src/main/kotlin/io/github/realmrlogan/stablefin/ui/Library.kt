@@ -23,6 +23,7 @@ import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
+import io.github.realmrlogan.stablefin.download.thisDevice
 import io.github.realmrlogan.stablefin.download.usualChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,14 +136,16 @@ fun LibraryContent(
     onOpen: (PosterCell) -> Unit,
 ) {
     val filter = state.filter
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader("Library", Modifier.padding(horizontal = 32.dp)) {
+    val window = currentWindow()
+    val margin = window.margin
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("Library", Modifier.padding(horizontal = margin)) {
             Segments(listOf("Movies", "Shows"), if (filter.shows) 1 else 0, { index ->
                 onChange { it.copy(shows = index == 1, selected = null) }
             })
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -158,7 +161,7 @@ fun LibraryContent(
                 ActionButton("Cancel", { onChange { it.copy(selected = null) } }, emphasis = Emphasis.Outline)
                 Words("Each one at your usual size", Type.Body, color = Tide.Mist)
             } else {
-                Chip("Not on tablet", filter.notOnTablet) { onChange { it.copy(notOnTablet = !it.notOnTablet) } }
+                Chip("Not on $thisDevice", filter.notOnTablet) { onChange { it.copy(notOnTablet = !it.notOnTablet) } }
                 Chip("Unwatched", filter.unwatched) { onChange { it.copy(unwatched = !it.unwatched) } }
                 ActionButton(if (filter.byYear) "Sort: newest" else "Sort: title", { onChange { it.copy(byYear = !it.byYear) } })
                 if (!filter.shows) ActionButton("Select several", { onChange { it.copy(selected = emptySet()) } })
@@ -170,9 +173,9 @@ fun LibraryContent(
                 state.isEmpty -> "Nothing here yet" to "Connect to your server to load the library."
                 else -> "No matches" to "Turn off a filter to see more."
             }
-            Hint(title, detail, Modifier.padding(horizontal = 32.dp))
+            Hint(title, detail, Modifier.padding(horizontal = margin))
         } else {
-            PosterGrid(state.cells, onOpen, Modifier.weight(1f), PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 24.dp))
+            PosterGrid(state.cells, onOpen, Modifier.weight(1f), PaddingValues(start = margin, end = margin, top = 4.dp, bottom = 24.dp))
         }
     }
 }

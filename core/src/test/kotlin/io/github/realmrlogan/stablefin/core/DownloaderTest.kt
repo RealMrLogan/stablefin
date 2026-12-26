@@ -84,6 +84,45 @@ class DownloaderTest {
     }
 
     @Test
+    fun `asks the server to leave the resolution alone`() = runBlocking<Unit> {
+        downloader().download(request, temp.newFolder())
+        val playlist = fake.requests.first { it.url.encodedPath.endsWith("master.m3u8") }.url
+        assertEquals("1", playlist.queryParameter("MaxFramerate"))
+        assertEquals("23.976025", playlist.queryParameter("Framerate"))
+    }
+
+    @Test
+    fun `reports what the server made, also when it was already finished`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val made = MadeVideo(1280, 720, VideoCodec.H264)
+        assertEquals(made, downloader().download(request, folder).made)
+        assertEquals(made, downloader().download(request, folder).made)
+    }
+
+    @Test
+    fun `HEVC is asked for by itself`() = runBlocking<Unit> {
+        val hevc = request.copy(spec = Quality.forBitrate(2_000_000, codec = VideoCodec.HEVC))
+        downloader().download(hevc, temp.newFolder())
+        val body = fake.requests.first { it.url.encodedPath.endsWith("PlaybackInfo") }.body!!.utf8()
+        assertTrue(body, body.contains("\"VideoCodec\":\"hevc\"") && !body.contains("h264"))
+    }
+
+    @Test
+    fun `carries on with pieces saved by the first test version`() = runBlocking<Unit> {
+        val folder = temp.newFolder()
+        val key = "item|TranscodeSpec(videoBitrate=${request.spec.videoBitrate}, audioBitrate=128000, resolution=P720)" +
+            "|TrackChoice(audioIndex=1, subtitleIndex=3)"
+        downloader().download(request, folder)
+        val durations = File(folder, "manifest.json").readText().substringAfter("\"Durations\":").substringBefore(']') + "]"
+        File(folder, "manifest.json").writeText("{\"Key\":\"$key\",\"Durations\":$durations}")
+        File(folder, Downloader.PLAYLIST).delete()
+        File(folder, "00002.ts").delete()
+        fake.pieces.clear()
+        assertEquals(720, downloader().download(request, folder).made!!.height)
+        assertEquals(listOf("s2:2"), fake.pieces)
+    }
+
+    @Test
     fun `continues in a new session after a failure`() = runBlocking<Unit> {
         fake.failOnce += 1
         val folder = temp.newFolder()
@@ -204,11 +243,11 @@ class DownloaderTest {
                 path.endsWith("/PlaybackInfo") -> {
                     val id = "s${sessions.incrementAndGet()}"
                     json(
-                        """{"PlaySessionId":"$id","MediaSources":[{"Id":"item","TranscodingUrl":
+                        """{"PlaySessionId":"$id","MediaSources":[{"Id":"item","MediaStreams":[{"Index":0,"Type":"Video","ReferenceFrameRate":23.976025}],"TranscodingUrl":
                         "/videos/item/master.m3u8?s=$id&VideoBitrate=1&AudioBitrate=384000&ApiKey=secret-token"}]}""",
                     )
                 }
-                path.endsWith("master.m3u8") -> text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?s=$session\n")
+                path.endsWith("master.m3u8") -> text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1.640028,mp4a.40.2\",RESOLUTION=1280x720\nmain.m3u8?s=$session\n")
                 path.endsWith("main.m3u8") ->
                     text((0..2).joinToString("\n", "#EXTM3U\n") { "#EXTINF:10, nodesc\nhls1/main/$it.ts?s=$session" })
                 path.endsWith(".ts") -> piece(path.substringAfterLast('/').removeSuffix(".ts").toInt(), session!!)

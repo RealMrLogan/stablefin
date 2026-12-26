@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import io.github.realmrlogan.stablefin.data.DownloadState
+import io.github.realmrlogan.stablefin.download.thisDevice
 
 private val control = RoundedCornerShape(Tide.ControlRadius)
 
@@ -146,6 +149,8 @@ fun <T> Picker(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    /** What the choice is about, for screen readers, where the title stands somewhere else. */
+    spoken: String? = title,
 ) {
     var open by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -158,7 +163,8 @@ fun <T> Picker(
                     .clip(control)
                     .background(Tide.Hull)
                     .border(1.5.dp, Tide.Rope, control)
-                    .clickable(role = Role.DropdownList, onClickLabel = title) { open = true }
+                    .clickable(role = Role.DropdownList, onClickLabel = spoken) { open = true }
+                    .semantics { if (spoken != null) contentDescription = "$spoken, ${label(selected)}" }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -225,7 +231,7 @@ fun MarkBadge(mark: Mark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
         Mark.OnTablet -> Box(
             modifier.size(size).clip(CircleShape).background(Tide.Harbor),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Check, "On this tablet", Modifier.size(size * 0.65f), tint = Tide.OnHarbor) }
+        ) { Icon(Icons.Check, "On this $thisDevice", Modifier.size(size * 0.65f), tint = Tide.OnHarbor) }
 
         is Mark.PartOfShow -> Box(
             modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Tide.Harbor).padding(horizontal = 9.dp),
@@ -269,6 +275,27 @@ fun PosterArt(itemId: String, tag: String?, title: String, modifier: Modifier = 
     }
 }
 
+/** "Up to 2.0 GB" in large figures, with buttons that change it. The buttons move below when the text is large. */
+@Composable
+fun SizeStepper(text: String, figures: TextStyle, unit: TextStyle, onSmaller: () -> Unit, onLarger: () -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Words("Up to", Type.Row, Modifier.alignByBaseline(), color = Tide.Mist, maxLines = 1)
+            Words(text.substringBefore(' '), figures, Modifier.alignByBaseline(), maxLines = 1)
+            Words(text.substringAfter(' '), unit, Modifier.alignByBaseline(), maxLines = 1)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconAction(Icons.Minus, "Smaller", onSmaller, size = 56.dp)
+            IconAction(Icons.Plus, "Larger", onLarger, size = 56.dp)
+        }
+    }
+}
+
 /** A labelled value, stacked. */
 @Composable
 fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
@@ -290,7 +317,7 @@ fun Rule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.5
 fun Hint(title: String, detail: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Column(modifier.padding(vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Words(title, Type.Panel)
-        Words(detail, Type.Reading, Modifier.width(520.dp), color = Tide.Mist)
+        Words(detail, Type.Reading, Modifier.widthIn(max = 520.dp), color = Tide.Mist)
         action()
     }
 }

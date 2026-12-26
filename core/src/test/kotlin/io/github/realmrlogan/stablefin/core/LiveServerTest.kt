@@ -59,6 +59,24 @@ class LiveServerTest {
         System.getenv("STABLEFIN_KEEP")?.let { folder.copyRecursively(File(it), overwrite = true) }
     }
 
+    /** The server lowers the resolution by itself unless it is worked around, and HEVC is off by default. */
+    @Test
+    fun `keeps 1080p at a low bitrate in both formats`() = runBlocking<Unit> {
+        val client = signedIn()
+        val items = client.items(listOf("Movie"), 0, 50).items.map { client.item(it.id)!! }
+        val item = items.first { it.mediaSources.first().mediaStreams.any { stream -> stream.width == 1920 } }
+        for (codec in VideoCodec.entries) {
+            val spec = Quality.forBitrate(1_000_000, 1920, Resolution.P1080, codec)
+            val folder = temp.newFolder()
+            val made = CompletableDeferred<Unit>()
+            val job = launch { Downloader(client).download(DownloadRequest.Converted(item.id, spec), folder) { made.complete(Unit) } }
+            made.await()
+            job.cancelAndJoin()
+            val manifest = File(folder, "manifest.json").readText()
+            assertTrue(manifest, manifest.contains("\"Width\":1920") && manifest.contains("\"Codec\":\"$codec\""))
+        }
+    }
+
     @Test
     fun `progress round trip`() = runBlocking<Unit> {
         val client = signedIn()

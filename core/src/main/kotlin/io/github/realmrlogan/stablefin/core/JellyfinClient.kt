@@ -140,9 +140,22 @@ class JellyfinClient(
             .removeAllQueryParameters("api_key")
             .setQueryParameter("VideoBitrate", "${spec.videoBitrate}")
             .setQueryParameter("AudioBitrate", "${spec.audioBitrate}")
+            .apply { source.frameRate?.let { keepResolution(it) } }
             .build()
         return Transcode(session, playlist)
     }
+
+    private val MediaSource.frameRate: Double?
+        get() = mediaStreams.firstOrNull { it.type == "Video" }?.referenceFrameRate?.takeIf { it in 1.0..120.0 }
+
+    /**
+     * Below about 6 Mbps the server lowers the resolution by itself, and has no switch to turn that off. Its limit
+     * rises as the largest allowed frame rate falls, so this allows only one frame per second and then asks for the
+     * real frame rate outright, which wins. Tested on Jellyfin 12.4. If a server ignores it, the only effect is the
+     * lower resolution, and the finished download says so.
+     */
+    private fun HttpUrl.Builder.keepResolution(frameRate: Double) =
+        setQueryParameter("MaxFramerate", "1").setQueryParameter("Framerate", "$frameRate")
 
     suspend fun stopTranscode(playSessionId: String) = executeUnit(
         request(url("Videos/ActiveEncodings", "deviceId" to device.id, "playSessionId" to playSessionId)).delete().build(),
@@ -223,7 +236,7 @@ class JellyfinClient(
         private fun headerSafe(value: String) = value.filter { it.code in 0x20..0x7e && it != '"' && it != '\\' }
 
         internal fun playbackInfoBody(itemId: String, spec: TranscodeSpec, tracks: TrackChoice): JsonElement {
-            val total = spec.videoBitrate + spec.audioBitrate
+            val total = spec.totalBitrate
             return buildJsonObject {
                 put("MediaSourceId", itemId)
                 put("MaxStreamingBitrate", total)
@@ -247,7 +260,9 @@ class JellyfinClient(
                                 put("Context", "Streaming")
                                 put("Protocol", "hls")
                                 put("Container", "ts")
-                                put("VideoCodec", "h264")
+                                // Naming only this codec matters: offered a choice, the server prefers H.264 unless its owner
+                                // turned HEVC on, but asked for HEVC alone it makes HEVC either way.
+                                put("VideoCodec", spec.codec.serverName)
                                 put("AudioCodec", "aac")
                                 put("MaxAudioChannels", "2")
                                 put("MinSegments", 1)
@@ -259,11 +274,12 @@ class JellyfinClient(
                         add(
                             buildJsonObject {
                                 put("Type", "Video")
-                                put("Codec", "h264")
+                                put("Codec", spec.codec.serverName)
                                 putJsonArray("Conditions") {
                                     add(condition("LessThanEqual", "Width", "${spec.resolution.maxWidth}"))
-                                    add(condition("EqualsAny", "VideoProfile", "high|main|baseline"))
-                                    add(condition("LessThanEqual", "VideoLevel", "41"))
+                                    add(condition("EqualsAny", "VideoProfile", if (spec.codec == VideoCodec.HEVC) "main" else "high|main|baseline"))
+                                    // Level 4.1 for both. HEVC counts in thirds of a tenth.
+                                    add(condition("LessThanEqual", "VideoLevel", if (spec.codec == VideoCodec.HEVC) "123" else "41"))
                                     add(condition("LessThanEqual", "VideoBitDepth", "8"))
                                 }
                             },

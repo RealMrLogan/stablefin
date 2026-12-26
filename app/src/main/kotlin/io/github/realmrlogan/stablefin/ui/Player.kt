@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.ui
 
+import android.content.pm.ActivityInfo
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -70,6 +71,7 @@ import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.download.defaultAudio
+import io.github.realmrlogan.stablefin.download.thisDevice
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.delay
@@ -125,7 +127,7 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
             override fun onPlayerError(error: PlaybackException) {
                 _state.value = _state.value.copy(
                     error = if (_state.value.local) {
-                        "This tablet cannot play the file. Download it again by size or quality to convert it."
+                        "This $thisDevice cannot play the file. Download it again by size or quality to convert it."
                     } else {
                         "The stream stopped. Check your connection."
                     },
@@ -160,7 +162,7 @@ class PlayerModel(private val graph: Graph, private val id: String) : ViewModel(
     private fun localMedia(download: DownloadEntity): MediaItem? {
         val file = download.mediaFile?.let(::File)?.takeIf { it.isFile }
         if (file == null) {
-            fail(if (download.onCard) "The file is missing. Is the microSD card in the tablet?" else "The file is missing. Download it again.")
+            fail(if (download.onCard) "The file is missing. Is the microSD card in the $thisDevice?" else "The file is missing. Download it again.")
             return null
         }
         val subtitles = download.subtitleFile?.let { path ->
@@ -490,7 +492,16 @@ private fun RoundControl(size: Dp, color: Color, description: String, onClick: (
 
 @Composable
 private fun FullScreen() {
-    val window = LocalActivity.current?.window ?: return
+    val activity = LocalActivity.current ?: return
+    // Video is wide, and a phone is usually held upright. A tablet is large enough either way.
+    if (thisDevice == "phone") {
+        DisposableEffect(activity) {
+            val before = activity.requestedOrientation
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            onDispose { activity.requestedOrientation = before }
+        }
+    }
+    val window = activity.window
     DisposableEffect(window) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

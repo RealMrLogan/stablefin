@@ -64,6 +64,7 @@ data class MediaStream(
     val channels: Int? = null,
     val bitDepth: Int? = null,
     val videoRangeType: String? = null,
+    val referenceFrameRate: Double? = null,
 )
 
 @Serializable

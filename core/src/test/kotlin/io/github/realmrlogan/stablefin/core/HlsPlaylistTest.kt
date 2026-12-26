@@ -11,8 +11,16 @@ class HlsPlaylistTest {
     @Test
     fun `finds the variant in a master playlist`() {
         val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?x=1\n"
-        assertEquals("http://host:8096/jf/videos/1/main.m3u8?x=1", HlsPlaylist.firstVariant(master, base).toString())
+        assertEquals("http://host:8096/jf/videos/1/main.m3u8?x=1", HlsPlaylist.firstVariant(master, base)!!.url.toString())
         assertNull(HlsPlaylist.firstVariant("#EXTM3U\n#EXTINF:6,\n0.ts\n", base))
+    }
+
+    @Test
+    fun `reads what the server is making`() {
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"hvc1.1.4.L120.B0,mp4a.40.2\",RESOLUTION=1920x800,FRAME-RATE=24\nmain.m3u8\n"
+        val variant = HlsPlaylist.firstVariant(master, base)!!
+        assertEquals(listOf(1920, 800, VideoCodec.HEVC), listOf(variant.width, variant.height, variant.codec))
+        assertNull(HlsPlaylist.firstVariant("#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8", base)!!.codec)
     }
 
     @Test

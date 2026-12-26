@@ -4,9 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.core.Quality
+import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
+import io.github.realmrlogan.stablefin.core.VideoCodec
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.Track
@@ -44,7 +50,10 @@ import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.audioTracks
+import io.github.realmrlogan.stablefin.download.label
+import io.github.realmrlogan.stablefin.download.playsHevc
 import io.github.realmrlogan.stablefin.download.subtitleTracks
+import io.github.realmrlogan.stablefin.download.thisDevice
 import io.github.realmrlogan.stablefin.download.unplayablePart
 import io.github.realmrlogan.stablefin.download.usualChoice
 import java.io.IOException
@@ -56,7 +65,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-enum class ChooseBy(val label: String) { Size("File size"), Quality("Quality"), Original("Original file") }
+enum class ChooseBy(val label: String, val shortLabel: String = label) { Size("File size"), Quality("Quality"), Original("Original file", "Original") }
 
 data class ChooseState(
     val item: ItemEntity,
@@ -64,7 +73,11 @@ data class ChooseState(
     val bytes: Long,
     val range: LongRange,
     val preset: Int,
-    val presets: List<TranscodeSpec>,
+    /** Null fits the resolution to the size. */
+    val keep: Resolution?,
+    val codec: VideoCodec,
+    /** Empty when this device cannot play HEVC, because then there is nothing to choose. */
+    val codecs: List<VideoCodec>,
     val audio: Track?,
     val subtitle: Track?,
     val volumes: List<Volume>,
@@ -76,16 +89,47 @@ data class ChooseState(
 ) {
     val spec: TranscodeSpec?
         get() = when (by) {
-            ChooseBy.Size -> Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth)
+            ChooseBy.Size -> Quality.forTargetSize(bytes, item.runtimeTicks, item.sourceWidth, keep, codec)
             ChooseBy.Quality -> presets[preset]
             // Without a running time the server cannot convert it either.
             ChooseBy.Original -> if (unplayable != null && item.runtimeTicks > 0) best else null
         }
-    private val best: TranscodeSpec get() = Quality.forTargetSize(range.last, item.runtimeTicks, item.sourceWidth)
+    private val best: TranscodeSpec get() = Quality.forTargetSize(range.last, item.runtimeTicks, item.sourceWidth, codec = codec)
+    val presets: List<TranscodeSpec> get() = presets(item, codec)
+    val resolutions: List<Resolution?> get() = keepable(item.sourceWidth)
     val choice: DownloadChoice get() = DownloadChoice(spec, audio, subtitle, volume?.isCard ?: false)
     val expectedBytes: Long get() = choice.expectedBytes(item)
     val freeAfter: Long get() = (volume?.freeBytes ?: 0) - expectedBytes
     val fits: Boolean get() = freeAfter >= keepFreeBytes
+}
+
+private fun presets(item: ItemEntity, codec: VideoCodec): List<TranscodeSpec> = Quality.presets
+    .map { Quality.forBitrate(it.totalBitrate, item.sourceWidth, codec = codec) }
+    .filter { item.sourceBytes == null || it.estimatedBytes(item.runtimeTicks) <= item.sourceBytes }
+    .ifEmpty { listOf(Quality.presets.last()) }
+
+/** The choices for the resolution. Null is automatic. Nothing above the source, and 360p is only for the smallest files. */
+internal fun keepable(sourceWidth: Int?): List<Resolution?> =
+    listOf(null) + Resolution.entries.filter { it != Resolution.P360 && it.maxWidth <= Quality.largestFor(sourceWidth).maxWidth }
+
+internal fun resolutionLabel(keep: Resolution?) = if (keep == null) "Automatic" else "Keep ${keep.label}"
+
+internal fun codecLabel(codec: VideoCodec) = when (codec) {
+    VideoCodec.H264 -> "H.264, plays anywhere"
+    VideoCodec.HEVC -> "HEVC, for small sizes"
+}
+
+/** What the person gives up with this resolution at this size, or null if there is nothing to say. */
+internal fun trade(spec: TranscodeSpec, kept: Boolean, offersHevc: Boolean): String? {
+    val strain = Quality.strain(spec)
+    val couldUseHevc = offersHevc && spec.codec != VideoCodec.HEVC
+    return when {
+        !kept -> null
+        strain >= 2 -> "Expect a blocky picture. ${if (couldUseHevc) "HEVC or a" else "A"} larger size will help."
+        strain == 1 -> "Fast or dark scenes may look blocky.${if (couldUseHevc) " HEVC helps." else ""}"
+        strain < 0 -> "A clean picture with softer detail."
+        else -> null
+    }
 }
 
 /** The size control moves in steps a person would think in. */
@@ -98,17 +142,17 @@ internal fun sizeStep(bytes: Long): Long = when {
 internal fun chooseState(item: ItemEntity, rules: Settings, volumes: List<Volume>, decoders: Decoders): ChooseState {
     val usual = rules.usualChoice(item)
     val range = Quality.sizeRange(item.runtimeTicks, item.sourceBytes)
-    val presets = Quality.presets
-        .map { Quality.forBitrate(it.videoBitrate + it.audioBitrate, item.sourceWidth) }
-        .filter { item.sourceBytes == null || it.estimatedBytes(item.runtimeTicks) <= item.sourceBytes }
-        .ifEmpty { listOf(Quality.presets.last()) }
+    val codecs = if (decoders.playsHevc(item.sourceWidth)) VideoCodec.entries else emptyList()
+    val codec = if (codecs.isEmpty()) VideoCodec.H264 else rules.codec
     return ChooseState(
         item = item,
         by = if (item.runtimeTicks > 0) ChooseBy.Size else ChooseBy.Original,
         bytes = usual.expectedBytes(item).coerceIn(range),
         range = range,
-        preset = presets.indexOfFirst { it.resolution == usual.spec?.resolution }.coerceAtLeast(0),
-        presets = presets,
+        preset = presets(item, codec).indexOfFirst { it.resolution == usual.spec?.resolution }.coerceAtLeast(0),
+        keep = rules.keepResolution?.let { wanted -> keepable(item.sourceWidth).firstOrNull { it != null && it.maxWidth <= wanted.maxWidth } },
+        codec = codec,
+        codecs = codecs,
         audio = usual.audio,
         subtitle = usual.subtitle,
         volumes = volumes,
@@ -161,7 +205,14 @@ class ChooseModel(private val graph: Graph, id: String) : ViewModel() {
                 },
                 audioLanguage = state.audio?.takeIf { !it.isDefault }?.language,
                 subtitleLanguage = state.subtitle?.language,
-                saveToCard = state.volume?.isCard ?: rules.saveToCard,
+                // A video that has no more detail to give must not lower the usual resolution for the others.
+                keepResolution = if (state.keep != null && state.keep == Quality.largestFor(state.item.sourceWidth)) {
+                    rules.keepResolution?.takeIf { it.maxWidth >= state.keep.maxWidth } ?: state.keep
+                } else {
+                    state.keep
+                },
+                codec = if (state.codecs.isEmpty()) rules.codec else state.codec,
+                saveToCard = state.volume?.takeIf { state.volumes.size > 1 }?.isCard ?: rules.saveToCard,
             )
         }
     }
@@ -181,43 +232,98 @@ fun ChooseContent(
     onRemember: () -> Unit,
     onClose: () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 1000.dp
+    val window = currentWindow()
+    if (window.isWide) {
         Row(Modifier.fillMaxSize()) {
-            if (wide) Source(state.item)
+            if (!window.isShort) Source(state.item)
             Column(
                 Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()
-                    .verticalScroll(rememberScrollState()).padding(36.dp, 22.dp),
+                    .verticalScroll(rememberScrollState()).padding(36.dp, if (window.isShort) 16.dp else 22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PageHeader(if (wide) "Download" else "Download ${state.item.name}") { IconAction(Icons.Close, "Close", onClose) }
-                Segments(ChooseBy.entries.map { it.label }, state.by.ordinal, { index ->
-                    onChange { it.copy(by = ChooseBy.entries[index]) }
-                }, Modifier.fillMaxWidth(), stretch = true)
-                Box(Modifier.heightIn(min = 214.dp), contentAlignment = Alignment.CenterStart) {
-                    when (state.by) {
-                        ChooseBy.Size -> BySize(state, onChange)
-                        ChooseBy.Quality -> ByQuality(state, onChange)
-                        ChooseBy.Original -> OriginalFile(state)
-                    }
-                }
-                Tracks(state, onChange)
+                Top(state, onChange, onClose)
+                Fields(state, onChange)
                 Space(state)
                 state.error?.let { Words(it, Type.Body, color = Tide.Flare) }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ActionButton(
-                        "Download ${if (state.spec == null) "" else "up to "}${Format.size(state.expectedBytes)}",
-                        onDownload,
-                        emphasis = Emphasis.Main,
-                        icon = Icons.Download,
-                        enabled = state.fits,
-                        height = Tide.MainActionHeight,
-                    )
-                    ActionButton("Use these choices every time", onRemember, emphasis = Emphasis.Outline, height = Tide.MainActionHeight)
+                    DownloadButton(state, onDownload, Modifier)
+                    RememberButton(state, onRemember, Modifier)
                 }
             }
         }
+        return
     }
+    WithFooter(
+        Modifier.statusBarsPadding().padding(window.margin, window.top),
+        spacing = 12.dp,
+        footer = {
+            Column(
+                Modifier.fillMaxWidth().background(Tide.Hull).navigationBarsPadding().padding(window.margin, 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Space(state)
+                state.error?.let { Words(it, Type.Body, color = Tide.Flare) }
+                DownloadButton(state, onDownload, Modifier.fillMaxWidth())
+            }
+        },
+    ) {
+        Top(state, onChange, onClose)
+        FieldRows(state, onChange)
+        RememberButton(state, onRemember, Modifier.fillMaxWidth())
+    }
+}
+
+/** The title, the three ways to choose, and the chosen way. */
+@Composable
+private fun ColumnScope.Top(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit, onClose: () -> Unit) {
+    val window = currentWindow()
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Words("Download", if (window.isPhone) Type.PhoneScreen else Type.Screen)
+            if (!window.isWide || window.isShort) {
+                val size = state.item.sourceBytes?.let { ", ${Format.size(it)} on the server" }.orEmpty()
+                Words(state.item.fullTitle + size, Type.Label, color = Tide.Mist, maxLines = 2)
+            }
+        }
+        IconAction(Icons.Close, "Close", onClose)
+    }
+    val labels = ChooseBy.entries.map { if (window.isPhone) it.shortLabel else it.label }
+    Segments(labels, state.by.ordinal, { index -> onChange { it.copy(by = ChooseBy.entries[index]) } }, Modifier.fillMaxWidth(), stretch = true)
+    // On a tablet the fields below stay where they are when another way is chosen.
+    Box(if (window.isWide) Modifier.heightIn(min = 214.dp) else Modifier.padding(top = 6.dp), contentAlignment = Alignment.CenterStart) {
+        when (state.by) {
+            ChooseBy.Size -> BySize(state, onChange)
+            ChooseBy.Quality -> ByQuality(state, onChange)
+            ChooseBy.Original -> OriginalFile(state)
+        }
+    }
+}
+
+@Composable
+private fun DownloadButton(state: ChooseState, onDownload: () -> Unit, modifier: Modifier) = ActionButton(
+    "Download ${if (state.spec == null) "" else "up to "}${Format.size(state.expectedBytes)}",
+    onDownload,
+    modifier,
+    Emphasis.Main,
+    Icons.Download,
+    enabled = state.fits,
+    height = Tide.MainActionHeight,
+)
+
+@Composable
+private fun RememberButton(state: ChooseState, onRemember: () -> Unit, modifier: Modifier) {
+    var saved by remember(state) { mutableStateOf(false) }
+    ActionButton(
+        if (saved) "Saved for next time" else "Use these choices every time",
+        {
+            onRemember()
+            saved = true
+        },
+        modifier,
+        Emphasis.Outline,
+        icon = if (saved) Icons.Check else null,
+        height = if (currentWindow().isWide) Tide.MainActionHeight else Tide.ControlHeight,
+    )
 }
 
 @Composable
@@ -251,20 +357,16 @@ private fun BySize(state: ChooseState, onChange: ((ChooseState) -> ChooseState) 
     // Small sizes matter most, so the slider spends more of its length on them.
     val low = ln(state.range.first.toDouble())
     val high = ln(state.range.last.toDouble())
-    val text = Format.size(state.bytes)
     val spec = state.spec!!
+    val window = currentWindow()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Words("Up to", Type.Section, Modifier.alignByBaseline(), color = Tide.Mist)
-                Words(text.substringBefore(' '), Type.Size, Modifier.alignByBaseline())
-                Words(text.substringAfter(' '), Type.Panel, Modifier.alignByBaseline())
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconAction(Icons.Minus, "Smaller", { set(state.bytes - sizeStep(state.bytes - 1)) }, size = 56.dp)
-                IconAction(Icons.Plus, "Larger", { set(state.bytes + sizeStep(state.bytes)) }, size = 56.dp)
-            }
-        }
+        SizeStepper(
+            Format.size(state.bytes),
+            if (window.isPhone) Type.PhoneSize else Type.Size,
+            if (window.isPhone) Type.Section else Type.Panel,
+            { set(state.bytes - sizeStep(state.bytes - 1)) },
+            { set(state.bytes + sizeStep(state.bytes)) },
+        )
         FlatSlider(
             value = ln(state.bytes.toDouble()).toFloat(),
             range = low.toFloat()..high.toFloat(),
@@ -279,28 +381,47 @@ private fun BySize(state: ChooseState, onChange: ((ChooseState) -> ChooseState) 
             Words(Format.size(state.range.first), Type.Small, Modifier.weight(1f), color = Tide.Mist)
             Words(Format.size(state.range.last), Type.Small, color = Tide.Mist)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words("${spec.resolution.label} at ${Format.rate((spec.videoBitrate + spec.audioBitrate).toLong())}", Type.Lead)
-            Words("Simple scenes need less, so it often comes out smaller.", Type.Body, color = Tide.Mist)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words("${spec.resolution.label} at ${Format.rate(spec.totalBitrate.toLong())}", Type.Lead)
+                Words(
+                    trade(spec, state.keep != null, state.codecs.isNotEmpty()) ?: "Simple scenes need less, so it often comes out smaller.",
+                    Type.Body,
+                    color = Tide.Mist,
+                )
+            }
+            if (window.isWide) {
+                Words("Resolution", Type.Label, color = Tide.Mist)
+                ResolutionPicker(state, onChange, Modifier.width(170.dp))
+            }
         }
     }
 }
 
 @Composable
+private fun ResolutionPicker(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit, modifier: Modifier) =
+    Picker(state.resolutions, state.keep, ::resolutionLabel, { keep -> onChange { it.copy(keep = keep) } }, modifier, spoken = "Resolution")
+
+@Composable
 private fun ByQuality(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit) {
+    val window = currentWindow()
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         state.presets.forEachIndexed { index, spec ->
             val on = index == state.preset
             val shape = RoundedCornerShape(Tide.ControlRadius)
             Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(shape).background(Tide.Hull)
+                Modifier.fillMaxWidth().heightIn(min = if (window.isPhone) 56.dp else 48.dp).clip(shape).background(Tide.Hull)
                     .border(2.dp, if (on) Tide.Foam else Color.Transparent, shape)
                     .selectable(on, role = Role.RadioButton) { onChange { it.copy(preset = index) } }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Words(spec.resolution.label, Type.Button, Modifier.weight(1f))
-                Words(Format.rate((spec.videoBitrate + spec.audioBitrate).toLong()), Type.Button, Modifier.width(130.dp), color = Tide.Mist)
+                val rate = Format.rate(spec.totalBitrate.toLong())
+                Column(Modifier.weight(1f)) {
+                    Words(spec.resolution.label, Type.Button)
+                    if (window.isPhone) Words(rate, Type.Small, color = Tide.Mist)
+                }
+                if (!window.isPhone) Words(rate, Type.Button, Modifier.width(130.dp), color = Tide.Mist)
                 Words("Up to ${Format.size(spec.estimatedBytes(state.item.runtimeTicks))}", Type.Button)
             }
         }
@@ -312,40 +433,86 @@ private fun OriginalFile(state: ChooseState) {
     val size = Format.size(state.expectedBytes)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Words(size.substringBefore(' '), Type.Size, Modifier.alignByBaseline())
+            Words(size.substringBefore(' '), if (currentWindow().isPhone) Type.PhoneSize else Type.Size, Modifier.alignByBaseline())
             Words(size.substringAfter(' '), Type.Panel, Modifier.alignByBaseline())
         }
         val spec = state.spec
         if (spec != null) {
-            Words("This tablet cannot play ${state.unplayable}, so your server converts it first.", Type.Lead)
+            Words("This $thisDevice cannot play ${state.unplayable}, so your server converts it first.", Type.Lead)
             Words("You get the best quality it can make, up to ${spec.resolution.label}. The size is an upper limit.", Type.Body, color = Tide.Mist)
             return@Column
         }
         Words("An exact copy of the file on the server, with every audio and subtitle track.", Type.Lead)
-        Words("There is nothing to convert, so only your network limits the speed.${state.unplayable?.let { " This tablet cannot play $it." }.orEmpty()}", Type.Body, color = Tide.Mist)
+        Words("There is nothing to convert, so only your network limits the speed.${state.unplayable?.let { " This $thisDevice cannot play $it." }.orEmpty()}", Type.Body, color = Tide.Mist)
+    }
+}
+
+private class Field(val name: String, val control: @Composable (title: String?, modifier: Modifier) -> Unit)
+
+private fun fields(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit): List<Field> = buildList {
+    val item = state.item
+    if (state.spec != null) {
+        if (item.audioTracks.isNotEmpty()) {
+            add(Field("Audio") { title, modifier ->
+                Picker(item.audioTracks, state.audio, { it?.label ?: "Default" }, { t -> onChange { it.copy(audio = t) } }, modifier, title, "Audio")
+            })
+        }
+        add(Field("Subtitles") { title, modifier ->
+            val options = listOf<Track?>(null) + item.subtitleTracks
+            Picker(options, state.subtitle, { it?.label ?: "Off" }, { t -> onChange { it.copy(subtitle = t) } }, modifier, title, "Subtitles")
+        })
+        if (state.codecs.isNotEmpty()) {
+            add(Field("Video format") { title, modifier ->
+                Picker(state.codecs, state.codec, ::codecLabel, { c -> onChange { it.copy(codec = c) } }, modifier, title, "Video format")
+            })
+        }
+    }
+    if (state.volumes.size > 1) {
+        add(Field("Save to") { title, modifier ->
+            Picker(state.volumes, state.volume, { it?.label.orEmpty() }, { v -> onChange { it.copy(volume = v) } }, modifier, title, "Save to")
+        })
     }
 }
 
 @Composable
-private fun Tracks(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit) {
-    val item = state.item
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (state.spec != null) {
-            if (item.audioTracks.isNotEmpty()) {
-                Picker(item.audioTracks, state.audio, { it?.label ?: "Default" }, { t -> onChange { it.copy(audio = t) } }, Modifier.weight(1f), "Audio track")
+private fun SlowNote(state: ChooseState) {
+    if (state.spec?.codec == VideoCodec.HEVC) {
+        Words("Your server needs longer to convert to HEVC, unless its graphics hardware can do it.", Type.Label, color = Tide.Mist)
+    }
+}
+
+/** Two fields in each row, with their names above. */
+@Composable
+private fun Fields(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        fields(state, onChange).chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                row.forEach { it.control(it.name, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-            Picker(
-                listOf<Track?>(null) + item.subtitleTracks,
-                state.subtitle,
-                { it?.label ?: "Off" },
-                { t -> onChange { it.copy(subtitle = t) } },
-                Modifier.weight(1f),
-                "Subtitles",
-            )
         }
-        if (state.volumes.isNotEmpty()) {
-            Picker(state.volumes, state.volume, { it?.label.orEmpty() }, { v -> onChange { it.copy(volume = v) } }, Modifier.weight(1f), "Save to")
+        SlowNote(state)
+    }
+}
+
+/** One field in each row, with its name at the side, or above it when the text is large. */
+@Composable
+private fun FieldRows(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -> Unit) {
+    val resolution = Field("Resolution") { _, modifier -> ResolutionPicker(state, onChange, modifier) }
+    val stacked = currentWindow().largeText
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (listOf(resolution).filter { state.by == ChooseBy.Size } + fields(state, onChange)).forEach { field ->
+            if (stacked) {
+                Words(field.name, Type.Strong)
+                field.control(null, Modifier.fillMaxWidth())
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words(field.name, Type.Strong, Modifier.weight(1f))
+                    field.control(null, Modifier.weight(1.7f))
+                }
+            }
         }
+        SlowNote(state)
     }
 }
 
@@ -353,11 +520,11 @@ private fun Tracks(state: ChooseState, onChange: ((ChooseState) -> ChooseState) 
 private fun Space(state: ChooseState) {
     val volume = state.volume ?: return Words("No storage is available", Type.Strong, color = Tide.Flare)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Words(volume.label, Type.Strong, Modifier.weight(1f))
             val after = state.freeAfter.coerceAtLeast(0)
             Words(
-                if (state.fits) "${Format.size(after)} free afterwards" else "Not enough space. ${Format.size(state.keepFreeBytes)} must stay free.",
+                if (state.fits) "At least ${Format.size(after)} free afterwards" else "Not enough space. ${Format.size(state.keepFreeBytes)} has to stay free.",
                 Type.Strong,
                 color = if (state.fits) Tide.Foam else Tide.Flare,
             )

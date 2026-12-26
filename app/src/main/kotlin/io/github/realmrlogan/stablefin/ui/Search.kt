@@ -44,24 +44,25 @@ internal fun escapeLike(text: String) = text.replace("\\", "\\\\").replace("%", 
 fun SearchScreen(model: SearchModel, onOpen: (PosterCell) -> Unit) {
     val text by model.text.collectAsStateWithLifecycle()
     val results by model.results.collectAsStateWithLifecycle()
+    val window = currentWindow()
     val focus = LocalFocusManager.current
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(top = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(top = window.top),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        PageHeader("Search", Modifier.padding(horizontal = 32.dp))
+        PageHeader("Search", Modifier.padding(horizontal = window.margin))
         AppTextField(
             text,
             { model.text.value = it },
             "Title of a movie or show",
             KeyboardType.Text,
             { focus.clearFocus() },
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            Modifier.fillMaxWidth().padding(horizontal = window.margin),
         )
         if (text.isNotBlank() && results.isEmpty()) {
-            Hint("No matches", "Search looks at the titles of movies and shows.", Modifier.padding(horizontal = 32.dp))
+            Hint("No matches", "Search looks at the titles of movies and shows.", Modifier.padding(horizontal = window.margin))
         } else {
-            PosterGrid(results, onOpen, Modifier.weight(1f), PaddingValues(horizontal = 32.dp, vertical = 8.dp))
+            PosterGrid(results, onOpen, Modifier.weight(1f), PaddingValues(horizontal = window.margin, vertical = 8.dp))
         }
     }
 }

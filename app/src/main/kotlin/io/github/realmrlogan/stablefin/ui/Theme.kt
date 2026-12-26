@@ -34,8 +34,6 @@ object Tide {
     val PosterRadius = 6.dp
     val ControlHeight = 48.dp
     val MainActionHeight = 56.dp
-    val PosterWidth = 142.dp
-    val PosterHeight = 213.dp
 }
 
 private val Barlow = FontFamily(
@@ -69,9 +67,11 @@ object Type {
     )
 
     val Size = condensed(76.sp, FontWeight.Bold)
+    val PhoneSize = condensed(64.sp, FontWeight.Bold)
     val Hero = condensed(56.sp, FontWeight.Bold)
     val Feature = condensed(38.sp, FontWeight.Bold)
     val Screen = condensed(34.sp, FontWeight.SemiBold, 42.sp)
+    val PhoneScreen = condensed(28.sp, FontWeight.SemiBold, 35.sp)
     val Panel = condensed(28.sp, FontWeight.Bold)
     val Section = condensed(22.sp, FontWeight.SemiBold, 28.sp)
 

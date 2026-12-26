@@ -31,6 +31,31 @@ class QualityTest {
     }
 
     @Test
+    fun `a kept resolution ignores the bitrate but not the source`() {
+        assertEquals(Resolution.P1080, Quality.forBitrate(500_000, keep = Resolution.P1080).resolution)
+        assertEquals(Resolution.P720, Quality.forBitrate(500_000, sourceWidth = 1280, keep = Resolution.P1080).resolution)
+        assertEquals(Resolution.P480, Quality.forBitrate(8_000_000, keep = Resolution.P480).resolution)
+        assertEquals(Quality.forBitrate(1_500_000).totalBitrate, Quality.forBitrate(1_500_000, keep = Resolution.P1080).totalBitrate)
+    }
+
+    @Test
+    fun `strain counts steps above the comfortable resolution`() {
+        fun strain(bitrate: Int, codec: VideoCodec = VideoCodec.H264) =
+            Quality.strain(Quality.forBitrate(bitrate, keep = Resolution.P1080, codec = codec))
+        assertEquals(listOf(0, 1, 2, 3), listOf(4_000_000, 2_000_000, 1_000_000, 500_000).map { strain(it) })
+        assertEquals(0, strain(3_000_000))
+        assertEquals(0, strain(2_000_000, VideoCodec.HEVC))
+        assertEquals(-2, Quality.strain(Quality.forBitrate(4_000_000, keep = Resolution.P480)))
+    }
+
+    @Test
+    fun `HEVC keeps more detail at the same bitrate`() {
+        assertEquals(Resolution.P1080, Quality.resolutionFor(2_000_000, codec = VideoCodec.HEVC))
+        assertEquals(Resolution.P720, Quality.resolutionFor(1_000_000, codec = VideoCodec.HEVC))
+        assertEquals(Resolution.P360, Quality.resolutionFor(450_000, codec = VideoCodec.HEVC))
+    }
+
+    @Test
     fun `tiny and huge targets stay in range`() {
         assertTrue(Quality.forTargetSize(1, twoHours).videoBitrate >= 250_000)
         val huge = Quality.forTargetSize(Long.MAX_VALUE / 100, twoHours)

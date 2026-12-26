@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.Graph
 import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemType
+import io.github.realmrlogan.stablefin.download.thisDevice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,20 +110,21 @@ fun HomeScreen(model: HomeModel, onOpen: (PosterCell) -> Unit, onPlay: (String) 
 
 @Composable
 fun HomeContent(state: HomeState, onOpen: (PosterCell) -> Unit, onPlay: (String) -> Unit, onStorage: () -> Unit) {
-    PosterGrid(state.cells, onOpen, Modifier.statusBarsPadding(), PaddingValues(horizontal = 32.dp, vertical = 24.dp)) {
+    val window = currentWindow()
+    PosterGrid(state.cells, onOpen, Modifier.statusBarsPadding(), PaddingValues(horizontal = window.margin, vertical = window.top)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             PageHeader("Ready to watch") {
-                if (!state.online) OfflinePill()
+                if (!state.online) OfflinePill(if (window.isPhone) "No connection" else "No connection. Watch progress syncs later.")
             }
             if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, onPlay)
             if (state.cells.isEmpty()) {
                 Hint(
-                    "Nothing on this tablet yet",
+                    "Nothing on this $thisDevice yet",
                     "Pick something in the library and choose how big the file may be. It will be here when you have no connection.",
                 )
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Words("On this tablet", Type.Section, Modifier.weight(1f))
+                    Words("On this $thisDevice", Type.Section, Modifier.weight(1f))
                     Row(
                         Modifier.height(48.dp).clickable(onClickLabel = "Manage storage", onClick = onStorage),
                         verticalAlignment = Alignment.CenterVertically,
@@ -135,19 +138,27 @@ fun HomeContent(state: HomeState, onOpen: (PosterCell) -> Unit, onPlay: (String)
 }
 
 @Composable
-private fun OfflinePill() {
+private fun OfflinePill(text: String) {
     Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Tide.Deck).padding(horizontal = 14.dp),
+        Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).background(Tide.Deck).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Offline, null, Modifier.size(18.dp), tint = Tide.Foam)
-        Words("No connection. Watch progress syncs later.", Type.Label, maxLines = 1)
+        Words(text, Type.Label, maxLines = 1)
     }
 }
 
 @Composable
 private fun ResumeRow(items: List<Resumable>, onPlay: (String) -> Unit) {
+    val window = currentWindow()
+    if (window.isPhone || window.largeText) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FeaturedOnPhone(items.first(), onPlay)
+            items.drop(1).forEach { Compact(it, onPlay, Modifier.fillMaxWidth()) }
+        }
+        return
+    }
     BoxWithConstraints {
         val wide = maxWidth >= 900.dp
         val rest = items.drop(1)
@@ -192,6 +203,26 @@ private fun Featured(item: Resumable, onPlay: (String) -> Unit, modifier: Modifi
                     Words(item.left, Type.Body, color = Tide.Mist, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+/** The picture and the words side by side, with a button as wide as the panel. */
+@Composable
+private fun FeaturedOnPhone(item: Resumable, onPlay: (String) -> Unit) {
+    Panel(Modifier.fillMaxWidth(), PaddingValues(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                PosterArt(item.artId, item.tag, item.title, Modifier.size(100.dp, 150.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Words(item.title, Type.Panel, maxLines = 2)
+                    Words(item.detail, Type.Label, color = Tide.Mist, maxLines = 2)
+                    Words(item.place, Type.Label, maxLines = 2)
+                    Words(item.left, Type.Label, color = Tide.Mist, maxLines = 1)
+                }
+            }
+            ProgressBar(item.fraction)
+            ActionButton("Resume", { onPlay(item.id) }, Modifier.fillMaxWidth(), Emphasis.Main, Icons.Play)
         }
     }
 }
