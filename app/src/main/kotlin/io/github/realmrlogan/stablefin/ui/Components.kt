@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -31,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +93,15 @@ fun ActionButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = Tide.ControlHeight,
-) {
+) = ButtonFace(label, modifier, Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick), emphasis, icon, enabled, height)
+
+/** A button that stays on or off. */
+@Composable
+fun ToggleButton(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, height: Dp = Tide.ControlHeight) =
+    ButtonFace(label, modifier, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange), if (on) Emphasis.Chosen else Emphasis.Outline, icon, true, height)
+
+@Composable
+private fun ButtonFace(label: String, modifier: Modifier, click: Modifier, emphasis: Emphasis, icon: ImageVector?, enabled: Boolean, height: Dp) {
     val fill = if (enabled) emphasis.fill else Tide.Deck
     val ink = if (enabled) emphasis.ink else Tide.Mist
     Row(
@@ -100,7 +110,7 @@ fun ActionButton(
             .clip(control)
             .background(fill)
             .then(emphasis.outline?.let { Modifier.border(1.5.dp, it, control) } ?: Modifier)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(click)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -152,8 +162,10 @@ fun <T> Picker(
     title: String? = null,
     /** What the choice is about, for screen readers, where the title stands somewhere else. */
     spoken: String? = title,
+    onOpen: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { onOpen(open) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title != null) Words(title, Type.Label, color = Tide.Mist)
         Box {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -53,6 +51,7 @@ fun IntegratedPlayer(player: Player, state: PlayerState, gestures: Boolean, onBa
     val touch = remember(player, activity) { IntegratedTouch(player, activity) }
     var controls by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     DisposableEffect(touch) { onDispose(touch::release) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -78,13 +77,14 @@ fun IntegratedPlayer(player: Player, state: PlayerState, gestures: Boolean, onBa
         )
         when {
             locked -> Locked { locked = false }
-            controls || state.error != null -> Row(
+            controls || choosing || state.error != null -> Row(
                 Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconAction(Icons.Back, "Back", onBack)
                 Words(state.title, Type.Panel, Modifier.weight(1f), maxLines = 1)
+                if (state.qualities.isNotEmpty()) QualityButton(state.qualities) { choosing = it }
                 ActionButton(if (touch.zoomed) "Fit" else "Zoom", { touch.zoomed = !touch.zoomed })
                 ActionButton("Lock screen", { locked = true })
             }
@@ -95,16 +95,18 @@ fun IntegratedPlayer(player: Player, state: PlayerState, gestures: Boolean, onBa
                 delay(MESSAGE_MS)
                 touch.message = null
             }
-            Words(
-                message,
-                Type.Section,
-                Modifier.align(Alignment.TopCenter).padding(top = 84.dp).clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Deep).padding(20.dp, 12.dp),
-            )
+            Pill(message, Modifier.align(Alignment.TopCenter))
         }
         if (state.error != null) {
             Panel(Modifier.align(Alignment.Center)) { Words(state.error, Type.Lead, Modifier.width(460.dp)) }
         }
     }
+}
+
+/** Shows the quality in use, and the others on a tap. */
+@Composable
+private fun QualityButton(options: List<PlayerOption>, onOpen: (Boolean) -> Unit) {
+    Picker(options, options.firstOrNull { it.selected } ?: options.first(), { it.label }, { it.choose() }, Modifier.width(210.dp), spoken = "Quality", onOpen = onOpen)
 }
 
 @SuppressLint("ClickableViewAccessibility") // A tap reaches performClick through [GestureActions.tap].

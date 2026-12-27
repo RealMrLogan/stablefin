@@ -32,6 +32,9 @@ object Icons {
     val Retry by icon("M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4")
     val Trash by icon("M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13")
 
+    val Restart by icon("M6 5v14M19 5L9 12l10 7z")
+    val Heart by icon("M12 20L4.6 12.6a4.7 4.7 0 0 1 6.7-6.6l.7.7.7-.7a4.7 4.7 0 0 1 6.7 6.6z")
+
     private fun icon(path: String, filled: Boolean = false, stroke: Float = 2f) = lazy(LazyThreadSafetyMode.NONE) {
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).addPath(
             pathData = addPathNodes(path),

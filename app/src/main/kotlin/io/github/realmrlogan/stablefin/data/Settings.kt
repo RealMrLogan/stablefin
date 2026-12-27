@@ -39,6 +39,8 @@ data class Settings(
     val player: PlayerKind = PlayerKind.Integrated,
     /** Only the integrated player has them. */
     val gestures: Boolean = true,
+    /** The last quality chosen while streaming, in bits per second. Null is the original file. */
+    val streamBitrate: Int? = 4_000_000,
 )
 
 /** Small app-private store. The token is excluded from backups because the manifest turns them off. */

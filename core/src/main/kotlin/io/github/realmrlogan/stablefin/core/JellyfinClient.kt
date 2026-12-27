@@ -125,6 +125,11 @@ class JellyfinClient(
     suspend fun updateUserData(itemId: String, update: UserDataUpdate) =
         postUnit(url("UserItems/$itemId/UserData", "userId" to userId), JellyfinJson.encodeToString(update))
 
+    suspend fun setFavorite(itemId: String, favorite: Boolean) {
+        val url = url("UserFavoriteItems/$itemId", "userId" to userId)
+        if (favorite) postUnit(url, "") else executeUnit(request(url).delete().build())
+    }
+
     /** Asks the server to convert a video to HLS and returns its playlist address. */
     suspend fun startTranscode(itemId: String, spec: TranscodeSpec, tracks: TrackChoice): Transcode {
         val path = url("Items/$itemId/PlaybackInfo", "userId" to userId)
@@ -164,6 +169,9 @@ class JellyfinClient(
     )
 
     fun originalFileUrl(itemId: String): HttpUrl = url("Items/$itemId/Download")
+
+    /** The untouched file for playing, which the server sends from any position. */
+    fun originalStreamUrl(itemId: String): HttpUrl = url("Videos/$itemId/stream", "static" to "true")
 
     fun subtitleUrl(itemId: String, mediaSourceId: String, index: Int): HttpUrl =
         url("Videos/$itemId/$mediaSourceId/Subtitles/$index/0/Stream.vtt")

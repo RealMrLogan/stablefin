@@ -108,7 +108,13 @@ abstract class Screens(private val shape: String) {
     }
 
     @Test fun detail() = shoot("Detail", Tab.Library) {
-        DetailContent(DetailState(charade, null, Settings().usualChoice(charade, SimpleTablet), true), {}, {}, {}, {}, {})
+        DetailContent(DetailState(charade, null, Settings().usualChoice(charade, SimpleTablet), true), {}, DetailActions())
+    }
+
+    @Test fun detailStarted() = shoot("DetailStarted", Tab.Library) {
+        val started = charade.copy(positionTicks = hour, favorite = true)
+        val copy = finished.first().download.copy(itemId = started.id)
+        DetailContent(DetailState(started, copy, Settings().usualChoice(started, SimpleTablet), true), {}, DetailActions())
     }
 
     @Test fun chooseSize() = choose()

@@ -42,12 +42,12 @@ class Library(
 
     suspend fun clear() = items.clear()
 
-    /** Sends watch progress first, so the server's older copy cannot overwrite it. */
+    /** Sends the changes made here first, so the server's older copy cannot overwrite it. */
     suspend fun sync(): Unit = mutex.withLock {
         val client = client() ?: return
         _syncing.value = true
         try {
-            sendProgress(client)
+            sendChanges(client)
             syncType(client, ItemType.Movie)
             syncType(client, ItemType.Series)
         } finally {
@@ -73,19 +73,25 @@ class Library(
         items.setProgress(id, if (finished) 0 else positionTicks, finished, now())
     }
 
-    suspend fun sendProgress() = mutex.withLock { client()?.let { sendProgress(it) } }
+    /** Marking a video as played or not also forgets the position, as Jellyfin does. */
+    suspend fun setPlayed(id: String, played: Boolean) = items.setProgress(id, 0, played, now())
 
-    private suspend fun sendProgress(client: JellyfinClient) {
+    suspend fun startOver(id: String) = items.setProgress(id, 0, false, now())
+
+    suspend fun setFavorite(id: String, favorite: Boolean) = items.setFavorite(id, favorite)
+
+    suspend fun sendChanges() = mutex.withLock { client()?.let { sendChanges(it) } }
+
+    private suspend fun sendChanges(client: JellyfinClient) {
         for (item in items.dirty()) {
-            val changedAt = item.dirtyAt ?: continue
             val remote = client.item(item.id)
-            if (remote == null) {
-                items.markSynced(item.id, changedAt)
-                continue
+            if (item.favoriteDirty) {
+                if (remote != null) client.setFavorite(item.id, item.favorite)
+                items.markFavoriteSynced(item.id, item.favorite)
             }
+            val changedAt = item.dirtyAt ?: continue
             // Someone watched it further on another device after this one went offline: keep the newer state.
-            val remoteAt = parseTime(remote.userData?.lastPlayedDate)
-            if (remoteAt <= changedAt) {
+            if (remote != null && parseTime(remote.userData?.lastPlayedDate) <= changedAt) {
                 client.updateUserData(
                     item.id,
                     UserDataUpdate(item.positionTicks, item.played, Instant.ofEpochMilli(changedAt).toString()),
@@ -179,6 +185,8 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
         played = if (keepLocal) old.played else userData?.played ?: false,
         lastPlayedAt = if (keepLocal) old.lastPlayedAt else parseTime(userData?.lastPlayedDate),
         dirtyAt = old?.dirtyAt,
+        favorite = if (old?.favoriteDirty == true) old.favorite else userData?.isFavorite ?: false,
+        favoriteDirty = old?.favoriteDirty ?: false,
     )
 }
 

@@ -1,6 +1,7 @@
 package io.github.realmrlogan.stablefin.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.DeleteColumn
@@ -57,6 +58,9 @@ data class ItemEntity(
     val lastPlayedAt: Long = 0,
     /** When the watch state changed here and has not reached the server yet. */
     val dirtyAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    /** Whether [favorite] changed here and has not reached the server yet. */
+    @ColumnInfo(defaultValue = "0") val favoriteDirty: Boolean = false,
 ) {
     val fullTitle: String get() = if (type == ItemType.Episode) "$seriesName, S${season ?: 0} E${episode ?: 0}, $name" else name
 }
@@ -169,12 +173,18 @@ interface ItemDao {
     )
     suspend fun setProgress(id: String, position: Long, played: Boolean, at: Long)
 
-    @Query("SELECT * FROM items WHERE dirtyAt IS NOT NULL")
+    @Query("UPDATE items SET favorite = :favorite, favoriteDirty = 1 WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
+    @Query("SELECT * FROM items WHERE dirtyAt IS NOT NULL OR favoriteDirty")
     suspend fun dirty(): List<ItemEntity>
 
     /** Only clears the mark if nothing changed while it was being sent. */
     @Query("UPDATE items SET dirtyAt = NULL WHERE id = :id AND dirtyAt = :sentAt")
     suspend fun markSynced(id: String, sentAt: Long)
+
+    @Query("UPDATE items SET favoriteDirty = 0 WHERE id = :id AND favorite = :sent")
+    suspend fun markFavoriteSynced(id: String, sent: Boolean)
 
     @Query("DELETE FROM items")
     suspend fun clear()
@@ -264,8 +274,8 @@ class OnlyH264 : AutoMigrationSpec {
 
 @Database(
     entities = [ItemEntity::class, DownloadEntity::class],
-    version = 4,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4)],
+    version = 5,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4), AutoMigration(4, 5)],
 )
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {

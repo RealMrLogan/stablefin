@@ -18,6 +18,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -108,13 +109,47 @@ class LibraryTest {
         assertEquals(0, item.positionTicks)
     }
 
+    @Test
+    fun `a favorite set offline stays, and reaches the server`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        library.sync()
+        library.setFavorite("a", true)
+        library.refreshItem("a")
+        assertTrue("the older server copy must not win", db.items().get("a")!!.favorite)
+
+        library.sendChanges()
+        library.setFavorite("a", false)
+        library.sendChanges()
+        assertEquals(listOf("POST /UserFavoriteItems/a", "DELETE /UserFavoriteItems/a"), fake.favorites)
+        assertFalse(db.items().get("a")!!.favoriteDirty)
+        assertEquals("watch progress is not touched", 0, fake.updates.size)
+    }
+
+    @Test
+    fun `marking as played forgets the position and reaches the server`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        library.sync()
+        library.recordProgress("a", 500, 10_000)
+        library.setPlayed("a", true)
+        library.sendChanges()
+        assertTrue(fake.updates.single().contains("\"PlaybackPositionTicks\":0,\"Played\":true"))
+        library.setPlayed("a", false)
+        library.sendChanges()
+        assertTrue(fake.updates.last().contains("\"Played\":false"))
+    }
+
     private class FakeServer : Dispatcher() {
         var movies = emptyList<String>()
         var userData = """{"PlaybackPositionTicks":0,"Played":false}"""
         val updates = CopyOnWriteArrayList<String>()
+        val favorites = CopyOnWriteArrayList<String>()
 
         override fun dispatch(request: RecordedRequest): MockResponse {
             val url = request.url
+            if ("UserFavoriteItems" in url.encodedPath) {
+                favorites += "${request.method} ${url.encodedPath}"
+                return MockResponse(body = "{}")
+            }
             if (request.method == "POST") {
                 updates += request.body!!.utf8()
                 return MockResponse(body = "{}")

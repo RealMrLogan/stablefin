@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,11 +61,30 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(state.ended) { if (state.ended) onBack() }
-    when (model.kind) {
-        PlayerKind.Integrated -> IntegratedPlayer(player, state, model.gestures, onBack)
-        PlayerKind.Stablefin -> StablefinPlayer(player, state, onBack)
+    Box(Modifier.fillMaxSize()) {
+        when (model.kind) {
+            PlayerKind.Integrated -> IntegratedPlayer(player, state, model.gestures, onBack)
+            PlayerKind.Stablefin -> StablefinPlayer(player, state, onBack)
+        }
+        state.notice?.let { notice ->
+            LaunchedEffect(notice) {
+                delay(NOTICE_MS)
+                model.forgetNotice()
+            }
+            Pill(notice, Modifier.align(Alignment.TopCenter))
+        }
     }
 }
+
+private const val NOTICE_MS = 5_000L
+
+/** A short message over the video. */
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier) = Words(
+    text,
+    Type.Section,
+    modifier.padding(top = 84.dp).clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Deep).padding(20.dp, 12.dp),
+)
 
 @Composable
 private fun StablefinPlayer(player: Player, state: PlayerState, onBack: () -> Unit) {
@@ -100,10 +120,11 @@ fun TouchLayer(state: PlayerState, positionMs: () -> Long, actions: PlayerAction
     var controls by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
+    var choosing by remember { mutableStateOf(false) }
 
     BackHandler(enabled = locked) { controls = true }
-    LaunchedEffect(controls, locked, state.playing, touches) {
-        if (controls && state.playing) {
+    LaunchedEffect(controls, locked, state.playing, touches, choosing) {
+        if (controls && state.playing && !choosing) {
             delay(HIDE_AFTER_MS)
             controls = false
         }
@@ -127,7 +148,7 @@ fun TouchLayer(state: PlayerState, positionMs: () -> Long, actions: PlayerAction
                         delay(500)
                     }
                 }
-                PlayerControls(state, position, actions.copy(lock = { locked = true }, touched = { touches++ }))
+                PlayerControls(state, position, actions.copy(lock = { locked = true }, touched = { touches++ }, choosing = { choosing = it }))
             }
         }
     }
@@ -144,6 +165,8 @@ data class PlayerActions(
     val speed: (Float) -> Unit = {},
     val lock: () -> Unit = {},
     val touched: () -> Unit = {},
+    /** Says when a menu opens or closes, because the controls must not hide under it. */
+    val choosing: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -165,6 +188,9 @@ fun PlayerControls(state: PlayerState, positionMs: Long, actions: PlayerActions)
         }
         if (state.error != null) {
             Panel(Modifier.align(Alignment.Center)) { Words(state.error, Type.Lead, Modifier.width(460.dp)) }
+            if (state.qualities.isNotEmpty()) {
+                OptionPicker("Quality", state.qualities, actions.choosing, Modifier.align(Alignment.BottomStart).padding(28.dp))
+            }
         } else {
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundControl(76.dp, Tide.Deep, "Back 10 seconds", touch(actions.rewind)) { Words("-10", Type.Lead) }
@@ -209,8 +235,9 @@ private fun Bottom(state: PlayerState, positionMs: Long, actions: PlayerActions,
             Words("-${Format.clock(duration - shown)}", Type.Strong)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.audio.size > 1) TrackPicker("Audio", state.audio)
-            if (state.subtitles.isNotEmpty()) TrackPicker("Subtitles", state.subtitles)
+            if (state.audio.size > 1) OptionPicker("Audio", state.audio, actions.choosing)
+            if (state.subtitles.isNotEmpty()) OptionPicker("Subtitles", state.subtitles, actions.choosing)
+            if (state.qualities.isNotEmpty()) OptionPicker("Quality", state.qualities, actions.choosing)
             val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
             ActionButton(
                 "Speed: ${state.speed.toString().removeSuffix(".0")}x",
@@ -223,13 +250,15 @@ private fun Bottom(state: PlayerState, positionMs: Long, actions: PlayerActions,
 }
 
 @Composable
-private fun TrackPicker(kind: String, options: List<TrackOption>) {
+private fun OptionPicker(kind: String, options: List<PlayerOption>, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Picker(
         options,
         options.firstOrNull { it.selected } ?: options.first(),
         { it.label },
         { it.choose() },
-        Modifier.width(260.dp).semanticsLabel(kind),
+        modifier.width(220.dp),
+        spoken = kind,
+        onOpen = onOpen,
     )
 }
 

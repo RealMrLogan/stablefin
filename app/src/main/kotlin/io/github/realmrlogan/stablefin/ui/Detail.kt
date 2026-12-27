@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.ui
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -16,14 +17,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
@@ -32,34 +37,40 @@ import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.subtitleTracks
 import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
+import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun DetailScreen(model: DetailModel, onBack: () -> Unit, onDownload: () -> Unit, onPlay: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
-    state?.let { DetailContent(it, onBack, onDownload, onPlay, model::remove, model::resume) }
+    val actions = DetailActions(onDownload, onPlay, { model.restart(onPlay) }, model::remove, model::resume, model::setFavorite, model::setPlayed)
+    state?.let { DetailContent(it, onBack, actions) }
 }
 
+class DetailActions(
+    val download: () -> Unit = {},
+    val play: () -> Unit = {},
+    val restart: () -> Unit = {},
+    val remove: () -> Unit = {},
+    val resumeDownload: () -> Unit = {},
+    val favorite: (Boolean) -> Unit = {},
+    val played: (Boolean) -> Unit = {},
+)
+
 @Composable
-fun DetailContent(
-    state: DetailState,
-    onBack: () -> Unit,
-    onDownload: () -> Unit,
-    onPlay: () -> Unit,
-    onRemove: () -> Unit,
-    onResume: () -> Unit,
-) {
+fun DetailContent(state: DetailState, onBack: () -> Unit, actions: DetailActions) {
     val item = state.item
     val window = currentWindow()
     var asking by rememberSaveable { mutableStateOf(false) }
-    val actions = DetailActions(onDownload, onPlay, { asking = true }, onResume)
+    val askToRemove = { asking = true }
     val download = state.download
     if (asking && download != null) {
         val dismiss = { asking = false }
         if (download.state == DownloadState.Done) {
-            Confirm("Remove this download?", "${item.name} (${Format.size(download.bytes)}) will be deleted from this $thisDevice.", "Remove", onRemove, dismiss)
+            Confirm("Remove this download?", "${item.name} (${Format.size(download.bytes)}) will be deleted from this $thisDevice.", "Remove", actions.remove, dismiss)
         } else {
-            ConfirmCancel(item.name, download.bytes, onRemove, dismiss)
+            ConfirmCancel(item.name, download.bytes, actions.remove, dismiss)
         }
     }
     Column(
@@ -75,7 +86,8 @@ fun DetailContent(
                 PosterArt(item.id, item.imageTag, item.name, Modifier.size(130.dp, 195.dp), large = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { Title(item, Type.Feature, Type.Body) }
             }
-            Actions(state, actions)
+            WatchLine(item)
+            Actions(state, actions, askToRemove)
             Rest(state)
         } else {
             val art = when {
@@ -91,15 +103,14 @@ fun DetailContent(
                 PosterArt(item.id, item.imageTag, item.name, art, large = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Title(item, Type.Hero, Type.Reading)
-                    Actions(state, actions)
+                    WatchLine(item, Modifier.widthIn(max = 480.dp))
+                    Actions(state, actions, askToRemove)
                     Rest(state)
                 }
             }
         }
     }
 }
-
-private class DetailActions(val download: () -> Unit, val play: () -> Unit, val remove: () -> Unit, val resume: () -> Unit)
 
 @Composable
 private fun Title(item: ItemEntity, title: TextStyle, detail: TextStyle) {
@@ -111,42 +122,80 @@ private fun Title(item: ItemEntity, title: TextStyle, detail: TextStyle) {
     )
 }
 
+/** How far the video has been watched, and when it would end if it played now. */
+@Composable
+private fun WatchLine(item: ItemEntity, modifier: Modifier = Modifier) {
+    if (item.runtimeTicks <= 0) return
+    val context = LocalContext.current
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(CLOCK_MS)
+            value = System.currentTimeMillis()
+        }
+    }
+    val left = (item.runtimeTicks - item.positionTicks).coerceAtLeast(0)
+    val ends = "Ends at ${DateFormat.getTimeFormat(context).format(Date(now + left / TICKS_PER_MS))}"
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (item.positionTicks > 0) {
+            val fraction = item.positionTicks.toFloat() / item.runtimeTicks
+            ProgressBar(fraction, Modifier.semanticsLabel("${(fraction * 100).toInt()} percent watched"))
+            Words("${Format.duration(left)} left. $ends", Type.Strong)
+        } else {
+            Words(ends, Type.Strong)
+        }
+    }
+}
+
+private const val CLOCK_MS = 10_000L
+
 private data class DetailButton(val label: String, val icon: ImageVector?, val emphasis: Emphasis, val enabled: Boolean, val act: () -> Unit)
 
-private fun buttons(state: DetailState, act: DetailActions): List<DetailButton> {
+private fun buttons(state: DetailState, act: DetailActions, askToRemove: () -> Unit): List<DetailButton> {
     fun main(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DetailButton(label, icon, Emphasis.Main, enabled, onClick)
     fun quiet(label: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) = DetailButton(label, icon, Emphasis.Quiet, enabled, onClick)
-    val stream = quiet("Stream", Icons.Play, state.online, act.play)
-    val cancel = quiet("Cancel download", Icons.Close, onClick = act.remove)
+    val started = state.item.positionTicks > 0
+    val here = state.download?.state == DownloadState.Done
+    val stream = quiet(if (started) "Resume stream" else "Stream", Icons.Play, state.online, act.play)
+    val restart = if (started) listOf(quiet("Restart", Icons.Restart, here || state.online, act.restart)) else emptyList()
+    val cancel = quiet("Cancel download", Icons.Close, onClick = askToRemove)
     return when (state.download?.state) {
-        null -> listOf(main("Download", Icons.Download, state.online, act.download), stream)
+        null -> listOf(main("Download", Icons.Download, state.online, act.download), stream) + restart
         DownloadState.Done -> listOf(
-            main(if (state.item.positionTicks > 0) "Resume" else "Play", Icons.Play, onClick = act.play),
+            main(if (started) "Resume" else "Play", Icons.Play, onClick = act.play),
+        ) + restart + listOf(
             quiet("Change quality", null, state.online, act.download),
-            quiet("Remove", Icons.Trash, onClick = act.remove),
+            quiet("Remove", Icons.Trash, onClick = askToRemove),
         )
-        DownloadState.Failed -> listOf(main("Try again", Icons.Retry, onClick = act.resume), cancel, stream)
-        DownloadState.Paused -> listOf(main("Resume download", Icons.Retry, onClick = act.resume), cancel, stream)
-        else -> listOf(cancel, stream)
+        DownloadState.Failed -> listOf(main("Try again", Icons.Retry, onClick = act.resumeDownload), cancel, stream) + restart
+        DownloadState.Paused -> listOf(main("Resume download", Icons.Retry, onClick = act.resumeDownload), cancel, stream) + restart
+        else -> listOf(cancel, stream) + restart
     }
 }
 
 /** One below the other across a phone, side by side elsewhere. */
 @Composable
-private fun Actions(state: DetailState, act: DetailActions) {
-    val buttons = buttons(state, act)
+private fun Actions(state: DetailState, act: DetailActions, askToRemove: () -> Unit) {
+    val buttons = buttons(state, act, askToRemove)
     if (currentWindow().isPhone) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             buttons.forEach {
                 val height = if (it.emphasis == Emphasis.Main) Tide.MainActionHeight else Tide.ControlHeight
                 ActionButton(it.label, it.act, Modifier.fillMaxWidth(), it.emphasis, it.icon, it.enabled, height)
             }
+            Toggles(state.item, act, Modifier.fillMaxWidth(), Tide.ControlHeight)
         }
     } else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             buttons.forEach { ActionButton(it.label, it.act, Modifier, it.emphasis, it.icon, it.enabled, Tide.MainActionHeight) }
+            Toggles(state.item, act, Modifier, Tide.MainActionHeight)
         }
     }
+}
+
+@Composable
+private fun Toggles(item: ItemEntity, act: DetailActions, modifier: Modifier, height: Dp) {
+    ToggleButton("Favorite", item.favorite, act.favorite, modifier, Icons.Heart, height)
+    ToggleButton(if (item.played) "Played" else "Mark as played", item.played, act.played, modifier, Icons.Check, height)
 }
 
 @Composable

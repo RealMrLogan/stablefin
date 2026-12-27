@@ -25,6 +25,9 @@ To update, install the newer APK file over the old one. Your downloads and setti
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
   server later. If another device watched the video more recently, that progress wins.
 - Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
+- Streams too, with a quality you can change while the video plays. The original file streams without conversion if the
+  device plays it.
+- Favorites, played marks and "Restart" work without a connection as well, and reach the server later.
 - Two players on ExoPlayer: the integrated one (the default) with swipe, tap and hold gestures, zoom and a screen lock, and
   Stablefin's own with larger buttons.
   Switch in Settings.

@@ -24,9 +24,9 @@ data class DetailState(val item: ItemEntity, val download: DownloadEntity?, val 
 
 class DetailModel(
     private val id: String,
-    library: Library,
+    private val library: Library,
     private val downloads: Downloads,
-    connection: Connection,
+    private val connection: Connection,
     settings: SettingsStore,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -41,6 +41,26 @@ class DetailModel(
 
     init {
         viewModelScope.launch { connection.attempt { library.refreshItem(id) } }
+    }
+
+    fun setFavorite(on: Boolean) = change { it.setFavorite(id, on) }
+
+    fun setPlayed(on: Boolean) = change { it.setPlayed(id, on) }
+
+    /** Forgets the position first, so that the player starts from the beginning. */
+    fun restart(play: () -> Unit) {
+        viewModelScope.launch {
+            library.startOver(id)
+            play()
+        }
+    }
+
+    /** Saves a change here at once, and sends it now or whenever the server is back. */
+    private fun change(edit: suspend (Library) -> Unit) {
+        appScope.launch {
+            edit(library)
+            connection.attempt { library.sendChanges() }
+        }
     }
 
     fun remove() {

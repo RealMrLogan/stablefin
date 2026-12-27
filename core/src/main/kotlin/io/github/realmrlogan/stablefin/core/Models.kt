@@ -40,6 +40,7 @@ data class AuthResult(val user: UserDto, val accessToken: String, val serverId: 
 data class UserData(
     val playbackPositionTicks: Long = 0,
     val played: Boolean = false,
+    val isFavorite: Boolean = false,
     val lastPlayedDate: String? = null,
 )
 

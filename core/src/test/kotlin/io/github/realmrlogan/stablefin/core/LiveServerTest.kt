@@ -82,4 +82,23 @@ class LiveServerTest {
         client.updateUserData(id, UserDataUpdate(420_000_000, false, "2026-12-26T00:00:00Z"))
         assertEquals(420_000_000, client.item(id)!!.userData!!.playbackPositionTicks)
     }
+
+    @Test
+    fun `favorite round trip`() = runBlocking<Unit> {
+        val client = signedIn()
+        val id = client.items(listOf("Movie"), 0, 1).items.first().id
+        listOf(true, false).forEach { on ->
+            client.setFavorite(id, on)
+            assertEquals(on, client.item(id)!!.userData!!.isFavorite)
+        }
+    }
+
+    @Test
+    fun `the original file streams from any position`() = runBlocking<Unit> {
+        val client = signedIn()
+        val item = client.items(listOf("Movie"), 0, 1).items.first().let { client.item(it.id)!! }
+        val size = item.mediaSources.first().size!!
+        val headers = client.stream(client.originalStreamUrl(item.id), mapOf("Range" to "bytes=1000-1999")) { it.code to it.header("Content-Range") }
+        assertEquals(206 to "bytes 1000-1999/$size", headers)
+    }
 }

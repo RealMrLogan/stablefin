@@ -49,7 +49,7 @@ fun ItemEntity.canCopy(decoders: Decoders, keep: Resolution?, audio: Track?, sub
 val ItemEntity.conversionSizes: LongRange
     get() = Quality.sizeRange(runtimeTicks, sourceBytes?.let { if (sourceCodec in COMPACT_CODECS) it * 2 else it })
 
-private val COMPACT_CODECS = setOf("hevc", "av1", "vp9")
+internal val COMPACT_CODECS = setOf("hevc", "av1", "vp9")
 
 /** The download that comes closest to [bytes]: a conversion, or the original where it fits and plays here. */
 fun ItemEntity.choose(
