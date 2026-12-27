@@ -187,7 +187,9 @@ private fun Actions(state: DetailState, act: DetailActions, askToRemove: () -> U
     } else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             buttons.forEach { ActionButton(it.label, it.act, Modifier, it.emphasis, it.icon, it.enabled, Tide.MainActionHeight) }
-            Toggles(state.item, act, Modifier, Tide.MainActionHeight)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Toggles(state.item, act, Modifier, Tide.ControlHeight)
         }
     }
 }
