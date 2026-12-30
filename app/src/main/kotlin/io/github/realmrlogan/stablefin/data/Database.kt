@@ -122,6 +122,9 @@ data class DownloadWithItem(@Embedded val download: DownloadEntity, @Embedded(pr
 
 data class DownloadMark(val itemId: String, val seriesId: String?, val state: DownloadState, val fraction: Float)
 
+/** SQLite limits how many values one question can hold. */
+internal const val SQL_CHUNK = 500
+
 private const val POSTER =
     "id, type, name, year, runtimeTicks, seriesId, seriesName, season, episode, imageTag, positionTicks, played, lastPlayedAt"
 
@@ -157,6 +160,13 @@ interface ItemDao {
 
     @Upsert
     suspend fun upsert(items: List<ItemEntity>)
+
+    /** Writes what [change] makes of the saved items, without losing what else is written in the meantime. */
+    @Transaction
+    suspend fun merge(ids: List<String>, change: (Map<String, ItemEntity>) -> List<ItemEntity>) {
+        val changed = change(ids.chunked(SQL_CHUNK).flatMap { getAll(it) }.associateBy { it.id })
+        if (changed.isNotEmpty()) upsert(changed)
+    }
 
     @Query("SELECT id FROM items WHERE type = :type")
     suspend fun ids(type: ItemType): List<String>

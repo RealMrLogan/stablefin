@@ -11,6 +11,13 @@ import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.StablefinDatabase
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -138,8 +145,85 @@ class LibraryTest {
         assertTrue(fake.updates.last().contains("\"Played\":false"))
     }
 
+    @Test
+    fun `a change the server refuses does not hold up the others`() = runBlocking<Unit> {
+        fake.movies = listOf("a", "b")
+        library.sync()
+        library.recordProgress("a", 500, 10_000)
+        library.recordProgress("b", 600, 10_000)
+        fake.refuseUpdatesOf = "a"
+        fake.movies = listOf("a", "b", "c")
+        library.sync()
+        assertNotNull("the refused change waits for the next time", db.items().get("a")!!.dirtyAt)
+        assertNull(db.items().get("b")!!.dirtyAt)
+        assertNotNull("and the library still arrives", db.items().get("c"))
+    }
+
+    @Test
+    fun `an incomplete list removes nothing`() = runBlocking<Unit> {
+        fake.movies = listOf("a", "b")
+        library.sync()
+        fake.movies = listOf("a")
+        fake.missing = 1
+        library.sync()
+        assertNotNull(db.items().get("b"))
+    }
+
+    @Test
+    fun `signing out during a sync leaves nothing behind`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        fake.hold = CountDownLatch(1)
+        val sync = launch(Dispatchers.Default) { library.sync() }
+        library.syncing.first { it }
+        val clear = launch(Dispatchers.Default) { library.clear() }
+        delay(200)
+        fake.hold!!.countDown()
+        joinAll(sync, clear)
+        assertNull(db.items().get("a"))
+    }
+
+    @Test
+    fun `progress saved while the library is written is kept`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        library.sync()
+        var progress: Job? = null
+        db.items().merge(listOf("a")) { known ->
+            progress = launch(Dispatchers.Default) { library.recordProgress("a", 500, 10_000) }
+            // Long enough for the other write to come in between, if it could.
+            Thread.sleep(200)
+            known.values.map { it.copy(name = "New name") }
+        }
+        progress!!.join()
+        val item = db.items().get("a")!!
+        assertEquals("New name" to 500L, item.name to item.positionTicks)
+    }
+
+    @Test
+    fun `an answer from before a change was sent does not undo it`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        library.sync()
+        val late = CountDownLatch(1)
+        fake.holdOnce = late
+        val refresh = launch(Dispatchers.Default) { library.refreshItem("a") }
+        while (fake.holdOnce != null) delay(10)
+        library.setFavorite("a", true)
+        library.sendChanges()
+        fake.userData = """{"PlaybackPositionTicks":0,"Played":false,"IsFavorite":true}"""
+        late.countDown()
+        refresh.join()
+        assertTrue(db.items().get("a")!!.favorite)
+    }
+
     private class FakeServer : Dispatcher() {
         var movies = emptyList<String>()
+        var refuseUpdatesOf: String? = null
+
+        /** How many videos the server counts but does not list. */
+        var missing = 0
+        var hold: CountDownLatch? = null
+
+        /** Holds back the next answer, which still says what was true when it was asked for. */
+        @Volatile var holdOnce: CountDownLatch? = null
         var userData = """{"PlaybackPositionTicks":0,"Played":false}"""
         val updates = CopyOnWriteArrayList<String>()
         val favorites = CopyOnWriteArrayList<String>()
@@ -151,8 +235,15 @@ class LibraryTest {
                 return MockResponse(body = "{}")
             }
             if (request.method == "POST") {
+                if (refuseUpdatesOf?.let { "/$it/" in url.encodedPath } == true) return MockResponse(code = 500)
                 updates += request.body!!.utf8()
                 return MockResponse(body = "{}")
+            }
+            hold?.await()
+            val userData = userData
+            holdOnce?.let {
+                holdOnce = null
+                it.await()
             }
             val ids = url.queryParameter("ids")
             val found = when {
@@ -161,7 +252,7 @@ class LibraryTest {
                 else -> emptyList()
             }
             val items = found.joinToString { """{"Id":"$it","Name":"Movie $it","Type":"Movie","RunTimeTicks":10000,"UserData":$userData}""" }
-            return MockResponse(body = """{"Items":[$items],"TotalRecordCount":${found.size}}""")
+            return MockResponse(body = """{"Items":[$items],"TotalRecordCount":${found.size + missing}}""")
         }
     }
 }

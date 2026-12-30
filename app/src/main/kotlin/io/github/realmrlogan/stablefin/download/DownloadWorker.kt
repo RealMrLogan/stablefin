@@ -25,6 +25,7 @@ import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.LowSpaceException
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.SourceChangedException
+import io.github.realmrlogan.stablefin.core.StorageException
 import io.github.realmrlogan.stablefin.core.TrackChoice
 import io.github.realmrlogan.stablefin.core.TranscodeRefusedException
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
@@ -33,6 +34,7 @@ import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.PreviewPictures
 import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -79,8 +81,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Log.w(TAG, "Download of ${row.itemId} stopped", e)
             // While the server is away nothing in the queue can work, so wait for it, however long that takes.
             val serverAnswers = graph.connection.attempt { client.serverInfo() }
-            if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || !serverAnswers)) {
-                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, "Waiting for the server")
+            // A missing card or a full disk is worth a few more tries, but must not hold up the queue for good.
+            val onStorage = e is StorageException
+            if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || (!serverAnswers && !onStorage))) {
+                val reason = if (onStorage) "Waiting for the ${place(row)}" else "Waiting for the server"
+                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, reason)
                 return Outcome.RetryLater
             }
             dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e, row))
@@ -149,6 +154,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     private fun explain(e: IOException, row: DownloadEntity): String = when {
         e is LowSpaceException -> "Not enough space"
+        e is StorageException -> "Cannot save to the ${place(row)}"
         e is SourceChangedException -> "The video changed on the server"
         e is TranscodeRefusedException -> "The server could not convert this video"
         e is HttpException && e.code == 401 -> "Session expired. Sign in again"
@@ -156,6 +162,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         e is HttpException && e.code == 404 -> "The video is no longer on the server"
         else -> "The server did not respond"
     }
+
+    private fun place(row: DownloadEntity) = if (row.onCard) "microSD card" else "$thisDevice storage"
 
     // region Notification
 

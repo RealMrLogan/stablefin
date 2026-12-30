@@ -28,7 +28,7 @@ class LibraryModelTest {
         graph.settings.signIn(Session("http://127.0.0.1:1", "user", "token"))
         graph.library.keep(listOf("a", "b", "c").map { ItemEntity(it, ItemType.Movie, it, it, runtimeTicks = 36_000_000_000) })
 
-        val model = with(graph) { LibraryModel(library, downloads, connection, settings, scope, refresh = {}) }
+        val model = with(graph) { LibraryModel(library, downloads, connection, settings, decoders, scope, refresh = {}) }
         model.change { it.copy(selected = setOf("a", "c")) }
         model.downloadSelected()
 

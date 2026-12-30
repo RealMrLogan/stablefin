@@ -9,7 +9,7 @@ import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.Poster
 import io.github.realmrlogan.stablefin.data.SettingsStore
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
+import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.usualChoice
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +51,7 @@ class LibraryModel(
     private val downloads: Downloads,
     private val connection: Connection,
     private val settings: SettingsStore,
+    private val decoders: Decoders,
     private val appScope: CoroutineScope,
     val refresh: () -> Unit,
 ) : ViewModel() {
@@ -89,7 +90,7 @@ class LibraryModel(
             // The details help to choose, but without them the videos can still wait for the server in the queue.
             connection.attempt { ids.forEach { library.refreshItem(it) } }
             val rules = settings.settings.value
-            downloads.enqueue(ids.mapNotNull { id -> library.get(id)?.let { it to rules.usualChoice(it, DeviceDecoders) } })
+            downloads.enqueue(ids.mapNotNull { id -> library.get(id)?.let { it to rules.usualChoice(it, decoders) } })
         }
     }
 }

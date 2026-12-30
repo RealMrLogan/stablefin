@@ -1,7 +1,5 @@
 package io.github.realmrlogan.stablefin.ui
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.core.Quality
@@ -14,7 +12,6 @@ import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.SettingsStore
 import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.download.Decoders
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.Limits
@@ -47,26 +44,27 @@ data class ChooseState(
     /** Whether a finished download has to make way for this one. */
     val replaces: Boolean = false,
 ) {
-    val limits: Limits get() = decoders.limits(item)
+    // The slider makes a new state with every movement and reads these many times, so each is worked out once.
+    val limits: Limits = decoders.limits(item)
 
-    private val original: Long? get() = item.sourceBytes?.takeIf { item.canCopy(decoders, keep, audio, subtitle) }
+    private val original: Long? = item.sourceBytes?.takeIf { item.canCopy(decoders, keep, audio, subtitle) }
 
     /** Nothing larger than the original makes sense where that can be used as it is. */
-    private val conversions: LongRange get() = item.conversionSizes.let { it.first..minOf(it.last, original ?: it.last) }
+    private val conversions: LongRange = item.conversionSizes.let { it.first..minOf(it.last, original ?: it.last) }
 
-    /** The slider ends at the original file, or else at the best conversion. */
-    val range: LongRange get() = conversions.first..(original ?: conversions.last)
+    /** The slider ends at the original file, or else at the best conversion. A tiny original leaves nothing to choose. */
+    val range: LongRange = minOf(conversions.first, original ?: conversions.first)..(original ?: conversions.last)
 
     /** Nothing lies between the largest conversion and the original. */
-    val size: Long get() = if (bytes > conversions.last) range.last else bytes.coerceIn(range)
+    val size: Long = if (bytes > conversions.last) range.last else bytes.coerceIn(range)
 
-    val smaller: Long get() = minOf(size - sizeStep(size - 1), conversions.last).coerceIn(range)
-    val larger: Long get() = (size + sizeStep(size)).coerceIn(range)
+    val smaller: Long = minOf(size - sizeStep(size - 1), conversions.last).coerceIn(range)
+    val larger: Long = (size + sizeStep(size)).coerceIn(range)
 
-    val choice: DownloadChoice get() = item.choose(size, keep, audio, subtitle, volume.isCard, decoders)
-    val expectedBytes: Long get() = choice.expectedBytes(item)
-    val freeAfter: Long get() = volume.freeBytes - expectedBytes
-    val fits: Boolean get() = freeAfter >= keepFreeBytes
+    val choice: DownloadChoice = item.choose(size, keep, audio, subtitle, volume.isCard, decoders)
+    val expectedBytes: Long = choice.expectedBytes(item)
+    val freeAfter: Long = volume.freeBytes - expectedBytes
+    val fits: Boolean = freeAfter >= keepFreeBytes
 }
 
 internal fun resolutionLabel(keep: Resolution?) = if (keep == null) "Automatic" else keep.label
@@ -107,6 +105,7 @@ class ChooseModel(
     connection: Connection,
     settings: SettingsStore,
     volumes: Volumes,
+    decoders: Decoders,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ChooseState?>(null)
@@ -119,7 +118,7 @@ class ChooseModel(
             if (saved?.sourceBytes == null || saved.sourceFrameRate == null) connection.attempt { library.refreshItem(id) }
             val item = library.observe(id).first { it != null }!!
             val rules = settings.settings.value
-            _state.value = chooseState(item, rules, volumes.pick(rules.saveToCard), DeviceDecoders).copy(replaces = downloads.finished(id) != null)
+            _state.value = chooseState(item, rules, volumes.pick(rules.saveToCard), decoders).copy(replaces = downloads.finished(id) != null)
         }
     }
 
