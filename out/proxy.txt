@@ -1,0 +1,61 @@
+  16.4 REQ POST /Users/AuthenticateByName HTTP/1.1
+  16.6 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&recursive=true&includeItemTypes=Movie&fields=SortName%2CGen
+  16.7 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&recursive=true&includeItemTypes=Series&fields=SortName%2CGe
+  25.2 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&recursive=true&includeItemTypes=Movie&fields=SortName%2CGen
+  25.2 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&recursive=true&includeItemTypes=Series&fields=SortName%2CGe
+  27.2 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+== fast
+  32.3 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+  32.6 REQ GET /Playback/BitrateTest?size=4000000 HTTP/1.1
+  33.0 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  33.1 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  33.2 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  50.0 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/Trickplay/320/0.jpg HTTP/1.1
+  55.1 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+== 2 Mbps
+ 110.4 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.4 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.4 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.4 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.4 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.6 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 110.7 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&Media
+ 111.2 REQ piece 42 at 345176
+ 128.4 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&Media
+ 128.7 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&Media
+ 129.3 REQ piece 43 at 345176
+ 131.7 REQ piece 44 at 345176
+ 134.2 REQ piece 45 at 345176
+ 136.6 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&Media
+ 136.8 REQ piece 45 at 737333
+ 136.8 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=21a71d41957f4e2989f
+ 142.7 REQ piece 46 at 737333
+ 146.3 REQ piece 47 at 737333
+ 150.0 REQ piece 48 at 737333
+ 153.7 REQ piece 49 at 737333
+== fast again
+ 208.3 REQ piece 50 at 737333
+ 208.4 REQ piece 51 at 737333
+ 208.5 REQ piece 52 at 737333
+ 208.6 REQ piece 52 at 7602117
+ 208.6 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=8200d4370f0d41609e0
+ 214.9 REQ piece 53 at 7602117
+ 216.6 REQ piece 54 at 7602117
+ 218.6 REQ piece 55 at 7602117
+ 220.8 REQ piece 56 at 7602117
+== gone
+ 278.3 REQ piece 57 at 7602117
+ 278.3 REQ piece 57 at 7602117
+== back
+ 288.4 REQ piece 57 at 7602117
+ 289.2 REQ piece 58 at 7602117
+ 289.7 REQ piece 59 at 7602117
+ 290.3 REQ piece 60 at 7602117
+ 324.4 REQ GET /Items?userId=dfa8a1fd998f4722b37fb862aa671641&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+ 324.4 REQ POST /UserItems/becca9c177541cd83cc79ba3abb06ae2/UserData?userId=dfa8a1fd998f4722b37fb862aa671641 HTTP/1.1
+ 324.5 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=8f6fa36d21a34cecb95
+ 324.5 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=4dc7a66266d442198ca
+ 324.5 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=5f197382ccf54cf28af
+ 324.6 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=29c3160bdad7406395b
+ 324.6 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=8200d4370f0d41609e0
+ 324.6 REQ DELETE /Videos/ActiveEncodings?deviceId=f289b53e-d9f6-4293-881d-0c5dc0d7eb3a&playSessionId=21a71d41957f4e2989f

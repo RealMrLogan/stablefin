@@ -1,0 +1,200 @@
+12-30 18:50:32.105   510   550 I ActivityManager: Start proc 2333:io.github.realmrlogan.stablefin/u0a130 for pre-top-activity {io.github.realmrlogan.stablefin/io.github.realmrlogan.stablefin.MainActivity}
+12-30 18:50:32.190  2333  2333 I TetheringManager: registerTetheringEventCallback:io.github.realmrlogan.stablefin
+12-30 18:50:32.199   510   537 D ConnectivityService: requestNetwork for uid/pid:10130/2333 NetworkRequest [ TRACK_DEFAULT id=21, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: io.github.realmrlogan.stablefin] ]
+12-30 18:50:32.204   510   656 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=21, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: io.github.realmrlogan.stablefin] ] with score 60 and providerId 3
+12-30 18:50:32.204   510   656 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=21, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: io.github.realmrlogan.stablefin] ] with score 60 and providerId 3
+12-30 18:50:32.204  1076  1076 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=21, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: io.github.realmrlogan.stablefin] ] with score 60 and providerId 3
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.DetailKt.SignInContent(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:796)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.DetailKt.SignInScreen(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:229)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.AppRootKt.AppRoot(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:276)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.MainActivity$$ExternalSyntheticLambda0.invoke(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:61)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.ThemeKt.StablefinTheme(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:39)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.MainActivity$$ExternalSyntheticLambda0.invoke(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:100)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.DetailKt.SignInContent(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:796)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.DetailKt.SignInScreen(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:229)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.AppRootKt.AppRoot(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:276)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.MainActivity$$ExternalSyntheticLambda0.invoke(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:61)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.ui.ThemeKt.StablefinTheme(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:39)
+12-30 18:50:32.242  2333  2333 W BasicSecureTextField: 	at io.github.realmrlogan.stablefin.MainActivity$$ExternalSyntheticLambda0.invoke(r8-map-id-479e1394cb6bf91e269c73ef0f235f5b1e63ee5356b76ac34c2d719d702cd951:100)
+12-30 18:50:32.572  2333  2353 I Updates : No update: io.github.realmrlogan.stablefin.core.HttpException: HTTP 403 for /repos/RealMrLogan/stablefin/releases/latest
+12-30 18:50:32.931   510   548 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.realmrlogan.stablefin/29/io.github.realmrlogan.stablefin.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-30 18:50:32.932   510   548 I ActivityTaskManager: Displayed io.github.realmrlogan.stablefin/.MainActivity: +868ms
+12-30 18:50:33.094  2369  2369 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:33.117  2369  2369 I AndroidRuntime: Using default boot image
+12-30 18:50:33.117  2369  2369 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:33.233  2369  2369 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:34.262  2369  2369 D AndroidRuntime: Shutting down VM
+12-30 18:50:34.738  2388  2388 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:34.740  2388  2388 I AndroidRuntime: Using default boot image
+12-30 18:50:34.740  2388  2388 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:34.794  2388  2388 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:34.803  2388  2388 D AndroidRuntime: Shutting down VM
+12-30 18:50:36.393  2413  2413 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:36.395  2413  2413 I AndroidRuntime: Using default boot image
+12-30 18:50:36.395  2413  2413 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:36.458  2413  2413 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:36.494  2413  2413 D AndroidRuntime: Shutting down VM
+12-30 18:50:36.978  2431  2431 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:36.979  2431  2431 I AndroidRuntime: Using default boot image
+12-30 18:50:36.979  2431  2431 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:37.071  2431  2431 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:37.075  2431  2431 D AndroidRuntime: Shutting down VM
+12-30 18:50:37.666  2444  2444 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:37.668  2444  2444 I AndroidRuntime: Using default boot image
+12-30 18:50:37.668  2444  2444 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:37.720  2444  2444 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:37.910  2333  2460 D ProfileInstaller: Installing profile for io.github.realmrlogan.stablefin
+12-30 18:50:38.737  2444  2444 D AndroidRuntime: Shutting down VM
+12-30 18:50:39.204  2464  2464 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:39.205  2464  2464 I AndroidRuntime: Using default boot image
+12-30 18:50:39.205  2464  2464 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:39.257  2464  2464 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:39.263  2464  2464 D AndroidRuntime: Shutting down VM
+12-30 18:50:40.787  2477  2477 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:40.789  2477  2477 I AndroidRuntime: Using default boot image
+12-30 18:50:40.789  2477  2477 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:40.844  2477  2477 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:40.851  2477  2477 D AndroidRuntime: Shutting down VM
+12-30 18:50:41.321  2495  2495 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:41.323  2495  2495 I AndroidRuntime: Using default boot image
+12-30 18:50:41.323  2495  2495 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:41.421  2495  2495 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:41.427  2495  2495 D AndroidRuntime: Shutting down VM
+12-30 18:50:41.929  2508  2508 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:41.930  2508  2508 I AndroidRuntime: Using default boot image
+12-30 18:50:41.930  2508  2508 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:41.983  2508  2508 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:43.001  2508  2508 D AndroidRuntime: Shutting down VM
+12-30 18:50:43.481  2528  2528 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:43.483  2528  2528 I AndroidRuntime: Using default boot image
+12-30 18:50:43.483  2528  2528 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:43.535  2528  2528 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:43.540  2528  2528 D AndroidRuntime: Shutting down VM
+12-30 18:50:45.007  2542  2542 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:45.009  2542  2542 I AndroidRuntime: Using default boot image
+12-30 18:50:45.009  2542  2542 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:45.062  2542  2542 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:45.116  2542  2542 D AndroidRuntime: Shutting down VM
+12-30 18:50:45.611  2560  2560 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:45.613  2560  2560 I AndroidRuntime: Using default boot image
+12-30 18:50:45.613  2560  2560 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:45.710  2560  2560 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:45.715  2560  2560 D AndroidRuntime: Shutting down VM
+12-30 18:50:46.301  2573  2573 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:46.303  2573  2573 I AndroidRuntime: Using default boot image
+12-30 18:50:46.303  2573  2573 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:46.356  2573  2573 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:47.373  2573  2573 D AndroidRuntime: Shutting down VM
+12-30 18:50:47.840  2591  2591 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:47.842  2591  2591 I AndroidRuntime: Using default boot image
+12-30 18:50:47.842  2591  2591 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:47.894  2591  2591 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:47.901  2591  2591 D AndroidRuntime: Shutting down VM
+12-30 18:50:48.388  2611  2611 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:48.389  2611  2611 I AndroidRuntime: Using default boot image
+12-30 18:50:48.416  2611  2611 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:48.470  2611  2611 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:49.490  2611  2611 D AndroidRuntime: Shutting down VM
+12-30 18:50:54.963  2629  2629 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:54.964  2629  2629 I AndroidRuntime: Using default boot image
+12-30 18:50:54.964  2629  2629 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:55.017  2629  2629 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:56.033  2629  2629 D AndroidRuntime: Shutting down VM
+12-30 18:50:56.500  2647  2647 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:56.501  2647  2647 I AndroidRuntime: Using default boot image
+12-30 18:50:56.501  2647  2647 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:56.553  2647  2647 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:56.558  2647  2647 D AndroidRuntime: Shutting down VM
+12-30 18:50:57.076  2665  2665 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:57.091  2665  2665 I AndroidRuntime: Using default boot image
+12-30 18:50:57.097  2665  2665 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:57.174  2665  2665 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:50:58.198  2665  2665 D AndroidRuntime: Shutting down VM
+12-30 18:50:58.665  2683  2683 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:50:58.667  2683  2683 I AndroidRuntime: Using default boot image
+12-30 18:50:58.667  2683  2683 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:50:58.719  2683  2683 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:50:58.724  2683  2683 D AndroidRuntime: Shutting down VM
+12-30 18:51:02.185  2696  2696 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:02.187  2696  2696 I AndroidRuntime: Using default boot image
+12-30 18:51:02.187  2696  2696 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:02.242  2696  2696 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 18:51:03.270  2696  2696 D AndroidRuntime: Shutting down VM
+12-30 18:51:03.738  2714  2714 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:03.740  2714  2714 I AndroidRuntime: Using default boot image
+12-30 18:51:03.740  2714  2714 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:03.792  2714  2714 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:03.796  2714  2714 D AndroidRuntime: Shutting down VM
+12-30 18:51:04.459   510   909 I MediaFocusControl: requestAudioFocus() from uid/pid 10130/2333 clientId=android.media.AudioManager@5748a6eandroidx.media3.common.audio.AudioFocusManager$$ExternalSyntheticLambda1@3e0a50f callingPack=io.github.realmrlogan.stablefin req=1 flags=0x1 sdk=36
+12-30 18:51:09.096  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 3 lines
+12-30 18:51:12.413  2745  2745 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:12.425  2745  2745 I AndroidRuntime: Using default boot image
+12-30 18:51:12.425  2745  2745 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:12.526  2745  2745 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:12.550  2745  2745 D AndroidRuntime: Shutting down VM
+12-30 18:51:14.748  2763  2763 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:14.772  2763  2763 I AndroidRuntime: Using default boot image
+12-30 18:51:14.772  2763  2763 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:14.869  2763  2763 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:14.874  2763  2763 D AndroidRuntime: Shutting down VM
+12-30 18:51:17.355  2781  2781 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:17.363  2781  2781 I AndroidRuntime: Using default boot image
+12-30 18:51:17.363  2781  2781 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:17.462  2781  2781 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:17.476  2781  2781 D AndroidRuntime: Shutting down VM
+12-30 18:51:19.629  2798  2798 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:19.633  2798  2798 I AndroidRuntime: Using default boot image
+12-30 18:51:19.633  2798  2798 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:19.759  2798  2798 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:19.774  2798  2798 D AndroidRuntime: Shutting down VM
+12-30 18:51:21.316  2811  2811 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:21.323  2811  2811 I AndroidRuntime: Using default boot image
+12-30 18:51:21.323  2811  2811 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:21.441  2811  2811 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:26.486  2811  2811 D AndroidRuntime: Shutting down VM
+12-30 18:51:32.590  2835  2835 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:32.663  2835  2835 I AndroidRuntime: Using default boot image
+12-30 18:51:32.664  2835  2835 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:32.993  2835  2835 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:33.103  2835  2835 D AndroidRuntime: Shutting down VM
+12-30 18:51:34.195  2849  2849 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 18:51:34.218  2849  2849 I AndroidRuntime: Using default boot image
+12-30 18:51:34.218  2849  2849 I AndroidRuntime: Leaving lock profiling enabled
+12-30 18:51:34.317  2849  2849 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-30 18:51:34.331  2849  2849 D AndroidRuntime: Shutting down VM
+12-30 18:51:36.198  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:51:45.530  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:51:47.789  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:51:52.272  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:51:53.195  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:51:55.453  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:51:58.655  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:52:07.147  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 4 lines
+12-30 18:52:08.992  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:52:21.677  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:52:40.543  2333  2739 I chatty  : uid=10130(io.github.realmrlogan.stablefin) identical 2 lines
+12-30 18:52:41.839  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:08.202  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:20.370  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:53:21.525  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:24.929  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:26.460  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:28.316  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:53:30.927  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:38.876  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:53:41.889  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:53:54.761  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:54:05.698  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:54:36.545  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:54:37.610  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:54:46.749  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 4 lines
+12-30 18:54:59.596  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 3 lines
+12-30 18:55:07.605  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:28.705  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 2 lines
+12-30 18:55:30.957  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:36.414  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:43.094  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:44.642  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:49.875  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 1 line
+12-30 18:55:54.227  2333  2735 I chatty  : uid=10130(io.github.realmrlogan.stablefin) HwBinder:2333_1 identical 3 lines
+12-30 18:55:55.851  2333  2994 I chatty  : uid=10130(io.github.realmrlogan.stablefin) identical 2 lines
