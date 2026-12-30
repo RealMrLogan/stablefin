@@ -24,9 +24,9 @@ post Startup/RemoteAccess '{"EnableRemoteAccess":true,"EnableAutomaticPortMappin
 ask Startup/Complete --request POST
 
 # Two minutes, so that there is time to watch some of it and leave before the end.
-docker exec "$name" sh -c 'mkdir -p "/media/Test Pattern (2026)" && /usr/lib/jellyfin-ffmpeg/ffmpeg -v error \
+docker exec "$name" sh -c 'mkdir -p "/media/Test Pattern" && /usr/lib/jellyfin-ffmpeg/ffmpeg -v error \
   -f lavfi -i testsrc2=size=1280x720:rate=24:duration=120 -f lavfi -i sine=duration=120 \
-  -c:v libx264 -preset ultrafast -b:v 1M -pix_fmt yuv420p -c:a aac "/media/Test Pattern (2026)/Test Pattern (2026).mkv"'
+  -c:v libx264 -preset ultrafast -b:v 1M -pix_fmt yuv420p -c:a aac "/media/Test Pattern/Test Pattern.mkv"'
 
 client='MediaBrowser Client="check", Device="check", DeviceId="check", Version="1"'
 token=$(curl --silent --show-error --fail "$server/Users/AuthenticateByName" --header "Authorization: $client" \
