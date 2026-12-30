@@ -15,7 +15,10 @@ open class StablefinApp : Application(), SingletonImageLoader.Factory {
         startGraph()
     }
 
-    protected open fun startGraph() = graph.start()
+    protected open fun startGraph() {
+        graph.crashes.watch()
+        graph.start()
+    }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = graph.imageLoader()
 }

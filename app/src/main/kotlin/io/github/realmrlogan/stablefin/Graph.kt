@@ -18,6 +18,7 @@ import coil3.request.crossfade
 import io.github.realmrlogan.stablefin.core.DeviceIdentity
 import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.Releases
+import io.github.realmrlogan.stablefin.crash.CrashReports
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadDao
 import io.github.realmrlogan.stablefin.data.Library
@@ -86,12 +87,15 @@ class Graph(private val app: Application) {
     /** An update is small, but it follows the same Wi-Fi rule as videos. */
     val updates by lazy { Updates(app, Releases(http), settings) { !hasMobileData || !settings.settings.value.wifiOnly || connection.onWifi.value } }
 
+    val crashes = CrashReports(app.filesDir.resolve("crash.txt"))
+
     fun clientFor(server: String, token: String? = null, userId: String? = null) =
         JellyfinClient(http, device, server, token, userId)
 
     /** Catches up with the server whenever a network appears. */
     fun start() {
         app.getSystemService<ConnectivityManager>()?.let { connection.watch(it, ::refresh) }
+        scope.launch(Dispatchers.IO) { crashes.load() }
         scope.launch { if (client.value != null) downloads.start() }
         // The first question to the system about its decoders is slow, so ask before a page needs the answer.
         scope.launch { DeviceDecoders.limits() }

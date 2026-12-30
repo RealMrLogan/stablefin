@@ -3,6 +3,7 @@ package io.github.realmrlogan.stablefin.ui
 import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.realmrlogan.stablefin.crash.CrashReports
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemType
@@ -36,8 +37,9 @@ data class HomeState(
     val usedBytes: Long,
 )
 
-class HomeModel(library: Library, downloads: Downloads, connection: Connection, updates: Updates) : ViewModel() {
+class HomeModel(library: Library, downloads: Downloads, connection: Connection, updates: Updates, crashes: CrashReports) : ViewModel() {
     val update: StateFlow<UpdateState> = updates.state
+    val crash: StateFlow<String?> = crashes.report
 
     /** Null until the database has answered, so an empty state never flashes. */
     val state: StateFlow<HomeState?> = combine(

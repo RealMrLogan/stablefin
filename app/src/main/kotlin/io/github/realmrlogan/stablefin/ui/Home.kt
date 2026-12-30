@@ -1,5 +1,6 @@
 package io.github.realmrlogan.stablefin.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,11 +42,12 @@ fun HomeScreen(model: HomeModel, queueModel: QueueModel, actions: HomeActions, o
     val state by model.state.collectAsStateWithLifecycle()
     val queue by queueModel.state.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
+    val crash by model.crash.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf(HomeSection.Downloaded) }
     val queueActions = remember(queueModel) {
         with(queueModel) { QueueActions(::pause, ::resume, ::first, ::remove, ::pauseAll, ::resumeAll, onRules, onLibrary) }
     }
-    HomeContent(state ?: return, queue ?: return, section, { section = it }, actions, queueActions, (update as? UpdateState.Ready)?.version)
+    HomeContent(state ?: return, queue ?: return, section, { section = it }, actions, queueActions, (update as? UpdateState.Ready)?.version, crash)
 }
 
 data class HomeActions(
@@ -52,6 +55,7 @@ data class HomeActions(
     val play: (String) -> Unit = {},
     val storage: () -> Unit = {},
     val update: () -> Unit = {},
+    val forgetCrash: () -> Unit = {},
 )
 
 enum class HomeSection { Downloaded, Queued }
@@ -65,6 +69,7 @@ fun HomeContent(
     actions: HomeActions,
     queueActions: QueueActions,
     newVersion: String? = null,
+    crash: String? = null,
 ) {
     val window = currentWindow()
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 10.dp else 14.dp)) {
@@ -78,18 +83,19 @@ fun HomeContent(
             }
         }
         when (section) {
-            HomeSection.Downloaded -> Downloaded(state, actions, newVersion, Modifier.weight(1f))
+            HomeSection.Downloaded -> Downloaded(state, actions, newVersion, crash, Modifier.weight(1f))
             HomeSection.Queued -> Queue(queue, queueActions)
         }
     }
 }
 
 @Composable
-private fun Downloaded(state: HomeState, actions: HomeActions, newVersion: String?, modifier: Modifier) {
+private fun Downloaded(state: HomeState, actions: HomeActions, newVersion: String?, crash: String?, modifier: Modifier) {
     val margin = currentWindow().margin
     PosterGrid(state.cells, actions.open, modifier, PaddingValues(start = margin, end = margin, top = 4.dp, bottom = 24.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (newVersion != null) UpdateLine(newVersion, actions.update)
+            if (crash != null) CrashLine(crash, actions.forgetCrash)
             if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, actions.play)
             if (state.cells.isEmpty()) {
                 Hint(
@@ -117,6 +123,23 @@ private fun UpdateLine(version: String, onUpdate: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Words("Stablefin $version is ready", Type.Row, Modifier.weight(1f))
             ActionButton("Update", onUpdate, emphasis = Emphasis.Main)
+        }
+    }
+}
+
+/** Offers the report of the last crash. Only the person can send it, with an app of their choice. */
+@Composable
+private fun CrashLine(report: String, onForget: () -> Unit) {
+    val context = LocalContext.current
+    val share = {
+        val text = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Stablefin crash report").putExtra(Intent.EXTRA_TEXT, report)
+        context.startActivity(Intent.createChooser(text, "Share the report"))
+    }
+    Panel(Modifier.fillMaxWidth(), PaddingValues(20.dp, 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words("Stablefin closed unexpectedly", Type.Row, Modifier.weight(1f))
+            ActionButton("Share report", share)
+            IconAction(Icons.Close, "Delete the report", onForget)
         }
     }
 }

@@ -79,9 +79,9 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
     val play = { id: String -> navigator.open(Destination.Play(id)) }
     when (page) {
         Destination.Home -> HomeScreen(
-            viewModel { HomeModel(library, downloads, connection, updates) },
+            viewModel { HomeModel(library, downloads, connection, updates, crashes) },
             viewModel { QueueModel(library, downloads, connection, settings, hasMobileData, scope) },
-            HomeActions(open, play, storage = { navigator.open(Destination.Storage) }, update = updates::install),
+            HomeActions(open, play, storage = { navigator.open(Destination.Storage) }, update = updates::install, forgetCrash = crashes::forget),
             onRules = { navigator.follow(Tab.Settings, Destination.Settings(SettingsSection.Downloads)) },
             onLibrary = { navigator.follow(Tab.Library) },
         )
