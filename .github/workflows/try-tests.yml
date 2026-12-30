@@ -18,7 +18,7 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
       - run: |
           mkdir out
-          ./gradlew :app:testDebugUnitTest -Droborazzi.test.record=true --console=plain --continue > out/log.txt 2>&1 || true
+          ./gradlew :app:testDebugUnitTest --tests "*PlayerControlsTest" -Droborazzi.test.record=true --console=plain --continue > out/log.txt 2>&1 || true
           cp -r app/build/outputs/screens out/ || true
           cp -r app/build/test-results/testDebugUnitTest out/results || true
           git config user.name ci; git config user.email ci@users.noreply.github.com
