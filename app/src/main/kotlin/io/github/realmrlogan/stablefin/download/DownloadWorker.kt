@@ -31,10 +31,11 @@ import io.github.realmrlogan.stablefin.core.TranscodeRefusedException
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadProblem
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.PreviewPictures
+import io.github.realmrlogan.stablefin.data.isSignInExpired
 import io.github.realmrlogan.stablefin.text.Format
-import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -62,11 +63,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             when (runOne(client, next)) {
                 Outcome.Continue -> Unit
                 Outcome.RetryLater -> return Result.retry()
+                Outcome.Stop -> return Result.success()
             }
         }
     }
 
-    private enum class Outcome { Continue, RetryLater }
+    private enum class Outcome { Continue, RetryLater, Stop }
 
     private suspend fun runOne(client: JellyfinClient, row: DownloadEntity): Outcome {
         try {
@@ -79,16 +81,23 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             throw e
         } catch (e: IOException) {
             Log.w(TAG, "Download of ${row.itemId} stopped", e)
+            if (e is HttpException && e.isSignInExpired) {
+                // Nothing in the queue can work until the person signs in, which starts the queue again.
+                graph.connection.signInRefused(client)
+                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, DownloadProblem.SignInExpired.name)
+                // Unless that happened while this ran with the old sign-in.
+                return if (graph.connection.client.value === client) Outcome.Stop else Outcome.RetryLater
+            }
             // While the server is away nothing in the queue can work, so wait for it, however long that takes.
-            val serverAnswers = graph.connection.attempt { client.serverInfo() }
-            // A missing card or a full disk is worth a few more tries, but must not hold up the queue for good.
+            // A missing card is worth a few more tries, but must not hold up the queue for good.
             val onStorage = e is StorageException
+            val serverAnswers = graph.connection.serverAnswers()
             if (isTransient(e) && (runAttemptCount < MAX_ATTEMPTS || (!serverAnswers && !onStorage))) {
-                val reason = if (onStorage) "Waiting for the ${place(row)}" else "Waiting for the server"
-                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, reason)
+                val reason = if (onStorage) DownloadProblem.StorageAway else DownloadProblem.ServerAway
+                dao.move(row.itemId, DownloadState.Running, DownloadState.Queued, reason.name)
                 return Outcome.RetryLater
             }
-            dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, explain(e, row))
+            dao.move(row.itemId, DownloadState.Running, DownloadState.Failed, problemOf(e).name)
             return Outcome.Continue
         }
     }
@@ -152,18 +161,15 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         else -> true
     }
 
-    private fun explain(e: IOException, row: DownloadEntity): String = when {
-        e is LowSpaceException -> "Not enough space"
-        e is StorageException -> "Cannot save to the ${place(row)}"
-        e is SourceChangedException -> "The video changed on the server"
-        e is TranscodeRefusedException -> "The server could not convert this video"
-        e is HttpException && e.code == 401 -> "Session expired. Sign in again"
-        e is HttpException && e.code == 403 -> "Your account does not have download permission"
-        e is HttpException && e.code == 404 -> "The video is no longer on the server"
-        else -> "The server did not respond"
+    private fun problemOf(e: IOException): DownloadProblem = when {
+        e is LowSpaceException -> DownloadProblem.NoSpace
+        e is StorageException -> DownloadProblem.StorageRefused
+        e is SourceChangedException -> DownloadProblem.SourceChanged
+        e is TranscodeRefusedException -> DownloadProblem.ConversionRefused
+        e is HttpException && e.code == 403 -> DownloadProblem.NotAllowed
+        e is HttpException && e.code == 404 -> DownloadProblem.Gone
+        else -> DownloadProblem.NoAnswer
     }
-
-    private fun place(row: DownloadEntity) = if (row.onCard) "microSD card" else "$thisDevice storage"
 
     // region Notification
 

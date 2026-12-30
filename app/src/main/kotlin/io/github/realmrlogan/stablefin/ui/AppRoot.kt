@@ -33,7 +33,7 @@ fun AppRoot(graph: Graph) {
     val session by graph.settings.session.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Tide.Deep)) {
         if (session == null) {
-            Box(Modifier.safeDrawingPadding()) { SignInScreen(viewModel { SignInModel(graph.settings, graph::clientFor, graph::refresh) }) }
+            Box(Modifier.safeDrawingPadding()) { SignInScreen(viewModel { SignInModel(graph.settings, graph::clientFor) }) }
         } else {
             SignedIn(graph)
         }
@@ -48,6 +48,7 @@ private fun SignedIn(graph: Graph) {
     val visited = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })) { mutableStateListOf(Tab.Home) }
     val navigator = remember { Navigator(stacks, visited) }
     val online by graph.connection.online.collectAsStateWithLifecycle()
+    val signInExpired by graph.connection.signInExpired.collectAsStateWithLifecycle(false)
     // All tabs stay remembered, so that each one looks the same when the user comes back to it.
     val entries = Tab.entries.associateWith { tab ->
         rememberDecoratedNavEntries(
@@ -58,7 +59,7 @@ private fun SignedIn(graph: Graph) {
             NavEntry(page, contentKey = "$tab $page") { Page(it, graph, navigator) }
         }
     }
-    Shell(navigator.tab.takeUnless { navigator.page.hidesTabs }, online, navigator::select) {
+    Shell(navigator.tab.takeUnless { navigator.page.hidesTabs }, online, navigator::select, signInExpired) {
         NavDisplay(
             entries = visited.flatMap(entries::getValue),
             // Cross-fades cost frames on a slow tablet and add nothing here.
@@ -81,10 +82,18 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
         Destination.Home -> HomeScreen(
             viewModel { HomeModel(library, downloads, connection, updates, crashes) },
             viewModel { QueueModel(library, downloads, connection, settings, hasMobileData, scope) },
-            HomeActions(open, play, storage = { navigator.open(Destination.Storage) }, update = updates::install, forgetCrash = crashes::forget),
+            HomeActions(
+                open,
+                play,
+                storage = { navigator.open(Destination.Storage) },
+                update = updates::install,
+                forgetCrash = crashes::forget,
+                signIn = { navigator.open(Destination.SignIn) },
+            ),
             onRules = { navigator.follow(Tab.Settings, Destination.Settings(SettingsSection.Downloads)) },
             onLibrary = { navigator.follow(Tab.Library) },
         )
+        Destination.SignIn -> Box(Modifier.safeDrawingPadding()) { SignInScreen(viewModel { SignInModel(settings, graph::clientFor) }, navigator::back) }
         Destination.Storage -> StorageScreen(viewModel { StorageModel(downloads, volumes, scope) }, navigator::back)
         Destination.Library -> LibraryScreen(viewModel { LibraryModel(library, downloads, connection, settings, decoders, scope, graph::refresh) }, open)
         is Destination.Settings -> SettingsScreen(viewModel { SettingsModel(settings, downloads, volumes, hasMobileData, scope, updates, graph::signOut) }, page.section) { section ->

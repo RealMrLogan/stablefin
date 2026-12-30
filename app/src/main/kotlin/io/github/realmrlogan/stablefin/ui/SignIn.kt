@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,11 +30,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.realmrlogan.stablefin.text.thisDevice
 
 @Composable
-fun SignInScreen(model: SignInModel) {
+fun SignInScreen(model: SignInModel, onBack: (() -> Unit)? = null) {
     val state by model.state.collectAsStateWithLifecycle()
-    SignInContent(state, model.server, model::signIn, model::quickConnect, model::cancel)
+    if (onBack != null && state.done) LaunchedEffect(Unit) { onBack() }
+    Column {
+        if (onBack != null) IconAction(Icons.Back, "Back", onBack)
+        SignInContent(state, model.server, model::signIn, model::quickConnect, model::cancel, model.renewing)
+    }
 }
 
 @Composable
@@ -43,6 +49,7 @@ fun SignInContent(
     onSignIn: (String, String, String) -> Unit,
     onQuickConnect: (String) -> Unit,
     onCancel: () -> Unit,
+    renewing: Boolean = false,
 ) {
     var server by rememberSaveable { mutableStateOf(initialServer) }
     var username by rememberSaveable { mutableStateOf("") }
@@ -55,7 +62,7 @@ fun SignInContent(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Words("Stablefin", Type.Hero)
-            Words("Watch your Jellyfin library offline.", Type.Reading, color = Tide.Mist)
+            Words(if (renewing) "Sign in again to use your server. Your downloads stay on this $thisDevice." else "Watch your Jellyfin library offline.", Type.Reading, color = Tide.Mist)
             if (state.code != null) {
                 Words(state.code, Type.Size)
                 Words("On a signed-in device, open Quick Connect in Jellyfin and enter this code.", Type.Reading)

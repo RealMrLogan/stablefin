@@ -56,6 +56,7 @@ data class HomeActions(
     val storage: () -> Unit = {},
     val update: () -> Unit = {},
     val forgetCrash: () -> Unit = {},
+    val signIn: () -> Unit = {},
 )
 
 enum class HomeSection { Downloaded, Queued }
@@ -78,10 +79,11 @@ fun HomeContent(
             Segments(HomeSection.entries.map { it.name }, section.ordinal, { onSection(HomeSection.entries[it]) }, width, stretch = window.isPhone)
         }) {
             when (section) {
-                HomeSection.Downloaded -> if (!state.online) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
+                HomeSection.Downloaded -> if (!state.online && !state.signInExpired) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
                 HomeSection.Queued -> PauseAll(queue.queue, queueActions)
             }
         }
+        if (state.signInExpired) SignInLine(actions.signIn, Modifier.padding(horizontal = window.margin))
         when (section) {
             HomeSection.Downloaded -> Downloaded(state, actions, newVersion, crash, Modifier.weight(1f))
             HomeSection.Queued -> Queue(queue, queueActions)
@@ -140,6 +142,16 @@ private fun CrashLine(report: String, onForget: () -> Unit) {
             Words("Stablefin closed unexpectedly", Type.Row, Modifier.weight(1f))
             ActionButton("Share report", share)
             IconAction(Icons.Close, "Delete the report", onForget)
+        }
+    }
+}
+
+@Composable
+private fun SignInLine(onSignIn: () -> Unit, modifier: Modifier) {
+    Panel(modifier.fillMaxWidth(), PaddingValues(20.dp, 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words("Your sign-in has expired. Your downloads still play.", Type.Row, Modifier.weight(1f))
+            ActionButton("Sign in", onSignIn, emphasis = Emphasis.Main)
         }
     }
 }

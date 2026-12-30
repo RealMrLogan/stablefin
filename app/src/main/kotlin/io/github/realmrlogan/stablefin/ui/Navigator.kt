@@ -31,8 +31,12 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Play(val id: String) : Destination
 
+    /** Replaces an expired sign-in. */
+    @Serializable
+    data object SignIn : Destination
+
     /** These pages use the whole screen or have a bar of their own at the bottom. */
-    val hidesTabs: Boolean get() = this is Show || this is Choose || this is Play
+    val hidesTabs: Boolean get() = this is Show || this is Choose || this is Play || this is SignIn
 }
 
 enum class Tab(val root: Destination, val label: String, val icon: () -> ImageVector) {

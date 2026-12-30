@@ -34,6 +34,7 @@ data class HomeState(
     val resumable: List<Resumable>,
     val cells: List<PosterCell>,
     val usedBytes: Long,
+    val signInExpired: Boolean = false,
 )
 
 class HomeModel(library: Library, downloads: Downloads, connection: Connection, updates: Updates, crashes: CrashReports) : ViewModel() {
@@ -45,13 +46,14 @@ class HomeModel(library: Library, downloads: Downloads, connection: Connection, 
         downloads.finished(),
         library.showTags(),
         connection.online,
+        connection.signInExpired,
         ::homeState,
     )
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
-internal fun homeState(downloads: List<DownloadWithItem>, showTags: Map<String, String?>, online: Boolean): HomeState {
+internal fun homeState(downloads: List<DownloadWithItem>, showTags: Map<String, String?>, online: Boolean, signInExpired: Boolean = false): HomeState {
     val resumable = downloads.filter { it.item.positionTicks > 0 && !it.item.played }
         .sortedByDescending { it.item.lastPlayedAt }
         .take(3)
@@ -82,5 +84,5 @@ internal fun homeState(downloads: List<DownloadWithItem>, showTags: Map<String, 
                 mark = Mark.PartOfShow(episodes.size, null),
             )
         }
-    return HomeState(online, resumable, (movies + shows).sortedBy { it.title.lowercase() }, downloads.sumOf { it.download.bytes })
+    return HomeState(online, resumable, (movies + shows).sortedBy { it.title.lowercase() }, downloads.sumOf { it.download.bytes }, signInExpired)
 }
