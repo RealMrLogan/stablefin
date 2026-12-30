@@ -316,7 +316,7 @@ class JellyfinClient(
 class TranscodeRefusedException(code: String?) : IOException("The server will not convert this video (${code ?: "no reason given"})")
 
 /** Cancels the call when the coroutine is cancelled, so pausing takes effect at once. */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(
         object : Callback {

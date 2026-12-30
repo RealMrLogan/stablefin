@@ -12,6 +12,12 @@ val signing = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
 }
 
+// Every commit on main becomes a release, so the number of commits is the version. This needs the whole Git history.
+val commits = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim().toIntOrNull() ?: 1 }
+
 android {
     namespace = "io.github.realmrlogan.stablefin"
     compileSdk {
@@ -23,8 +29,8 @@ android {
         // Fire OS 8 is Android 11 (API 30). 26 covers older tablets without extra work.
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.2.0"
+        versionCode = commits.get()
+        versionName = "0.3.${commits.get()}"
     }
 
     signingConfigs {

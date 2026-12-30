@@ -9,6 +9,8 @@ import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.text.Format
+import io.github.realmrlogan.stablefin.update.UpdateState
+import io.github.realmrlogan.stablefin.update.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +36,9 @@ data class HomeState(
     val usedBytes: Long,
 )
 
-class HomeModel(library: Library, downloads: Downloads, connection: Connection) : ViewModel() {
+class HomeModel(library: Library, downloads: Downloads, connection: Connection, private val updates: Updates) : ViewModel() {
+    val update: StateFlow<UpdateState> = updates.state
+
     /** Null until the database has answered, so an empty state never flashes. */
     val state: StateFlow<HomeState?> = combine(
         downloads.finished(),
@@ -44,6 +48,8 @@ class HomeModel(library: Library, downloads: Downloads, connection: Connection) 
     )
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun installUpdate() = updates.install()
 }
 
 internal fun homeState(downloads: List<DownloadWithItem>, showTags: Map<String, String?>, online: Boolean): HomeState {

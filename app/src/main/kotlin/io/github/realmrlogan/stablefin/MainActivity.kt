@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.realmrlogan.stablefin.ui.AppRoot
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,5 +16,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as StablefinApp).graph
         setContent { StablefinTheme { AppRoot(graph) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val graph = (application as StablefinApp).graph
+        graph.scope.launch { graph.updates.checkSometimes() }
     }
 }

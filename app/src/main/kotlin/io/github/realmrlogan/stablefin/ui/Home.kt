@@ -28,21 +28,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
+import io.github.realmrlogan.stablefin.update.UpdateState
 
 @Composable
 fun HomeScreen(model: HomeModel, onOpen: (PosterCell) -> Unit, onPlay: (String) -> Unit, onStorage: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onOpen, onPlay, onStorage) }
+    val update by model.update.collectAsStateWithLifecycle()
+    state?.let { HomeContent(it, onOpen, onPlay, onStorage, (update as? UpdateState.Ready)?.version, model::installUpdate) }
 }
 
 @Composable
-fun HomeContent(state: HomeState, onOpen: (PosterCell) -> Unit, onPlay: (String) -> Unit, onStorage: () -> Unit) {
+fun HomeContent(
+    state: HomeState,
+    onOpen: (PosterCell) -> Unit,
+    onPlay: (String) -> Unit,
+    onStorage: () -> Unit,
+    newVersion: String? = null,
+    onUpdate: () -> Unit = {},
+) {
     val window = currentWindow()
     PosterGrid(state.cells, onOpen, Modifier.statusBarsPadding(), PaddingValues(horizontal = window.margin, vertical = window.top)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             PageHeader("Ready to watch") {
                 if (!state.online) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
             }
+            if (newVersion != null) UpdateLine(newVersion, onUpdate)
             if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, onPlay)
             if (state.cells.isEmpty()) {
                 Hint(
@@ -60,6 +70,16 @@ fun HomeContent(state: HomeState, onOpen: (PosterCell) -> Unit, onPlay: (String)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateLine(version: String, onUpdate: () -> Unit) {
+    Panel(Modifier.fillMaxWidth(), PaddingValues(20.dp, 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words("Stablefin $version is ready", Type.Row, Modifier.weight(1f))
+            ActionButton("Update", onUpdate, emphasis = Emphasis.Main)
         }
     }
 }

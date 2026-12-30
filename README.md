@@ -12,7 +12,9 @@ Fire HD 10 (2023) and runs on Android 8 and newer.
 2. Open the file. If Android asks, allow your browser to install apps.
 3. Enter the address of your Jellyfin server and sign in.
 
-To update, install the newer APK file over the old one. Your downloads and settings stay.
+The app updates itself from version 0.3.0 on: it looks for a new release twice a day, downloads it, and shows an
+**Update** button on the home page. The first time, Android asks you to allow Stablefin to install apps. Your downloads
+and settings stay. You can turn this off under Settings, About.
 
 ## What it does
 
@@ -62,7 +64,8 @@ finished download shows the resolution it really has.
 
 ## Privacy
 
-Stablefin talks to your server and to nothing else. Plain HTTP is allowed, because many home servers have no
+Stablefin talks to your server, and to GitHub to look for new versions. That request says nothing about you or your
+server, and you can turn it off. Plain HTTP is allowed, because many home servers have no
 certificate. On a network you do not trust, use HTTPS. The access token is sent in a header, never in an address,
 and is excluded from backups.
 
@@ -80,7 +83,10 @@ You need JDK 21 and the Android SDK with platform 37.1.
 `LiveServerTest` runs against a real server when `STABLEFIN_TEST_SERVER`, `STABLEFIN_TEST_USER` and
 `STABLEFIN_TEST_PASSWORD` are set, and is skipped otherwise. Use a test server: it changes watch progress.
 
-For a signed release build, create `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and
+Every push to `main` that passes the tests becomes a release. The number of commits is the last part of its version.
+The workflow signs it with the repository secrets `SIGNING_KEYSTORE_BASE64` and `SIGNING_KEYSTORE_PROPERTIES`.
+
+For a signed release build on your own computer, create `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and
 `keyPassword`. The file is ignored by Git.
 
 - `core`: plain Kotlin. Jellyfin API, size and quality maths, the downloader.

@@ -78,7 +78,7 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
     val open = { cell: PosterCell -> navigator.open(if (cell.isShow) Destination.Show(cell.id) else Destination.Movie(cell.id)) }
     val play = { id: String -> navigator.open(Destination.Play(id)) }
     when (page) {
-        Destination.Home -> HomeScreen(viewModel { HomeModel(library, downloads, connection) }, open, play) {
+        Destination.Home -> HomeScreen(viewModel { HomeModel(library, downloads, connection, updates) }, open, play) {
             navigator.follow(Tab.Downloads, Destination.Downloads(DownloadsSection.Downloaded))
         }
         Destination.Library -> LibraryScreen(viewModel { LibraryModel(library, downloads, connection, settings, scope, graph::refresh) }, open)
@@ -89,7 +89,7 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             onLibrary = { navigator.follow(Tab.Library) },
         )
         Destination.Search -> SearchScreen(viewModel { SearchModel(library, downloads) }, open)
-        is Destination.Settings -> SettingsScreen(viewModel { SettingsModel(settings, downloads, volumes, hasMobileData, scope, graph::signOut) }, page.section) { section ->
+        is Destination.Settings -> SettingsScreen(viewModel { SettingsModel(settings, downloads, volumes, hasMobileData, scope, updates, graph::signOut) }, page.section) { section ->
             when {
                 section == null -> navigator.back()
                 page.section == null -> navigator.open(Destination.Settings(section))

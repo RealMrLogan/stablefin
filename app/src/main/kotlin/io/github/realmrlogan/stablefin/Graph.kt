@@ -17,6 +17,7 @@ import coil3.request.allowRgb565
 import coil3.request.crossfade
 import io.github.realmrlogan.stablefin.core.DeviceIdentity
 import io.github.realmrlogan.stablefin.core.JellyfinClient
+import io.github.realmrlogan.stablefin.core.Releases
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadDao
 import io.github.realmrlogan.stablefin.data.Library
@@ -27,6 +28,7 @@ import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.Volumes
 import io.github.realmrlogan.stablefin.download.limits
+import io.github.realmrlogan.stablefin.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +82,9 @@ class Graph(private val app: Application) {
     }
 
     private suspend fun seriesTag(id: String) = library.get(id)?.imageTag
+
+    /** An update is small, but it follows the same Wi-Fi rule as videos. */
+    val updates by lazy { Updates(app, Releases(http), settings) { !hasMobileData || !settings.settings.value.wifiOnly || connection.onWifi.value } }
 
     fun clientFor(server: String, token: String? = null, userId: String? = null) =
         JellyfinClient(http, device, server, token, userId)

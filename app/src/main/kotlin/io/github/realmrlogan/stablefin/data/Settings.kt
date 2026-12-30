@@ -41,6 +41,8 @@ data class Settings(
     val gestures: Boolean = true,
     /** The last quality chosen while streaming, in bits per second. Null is the original file. */
     val streamBitrate: Int? = 4_000_000,
+    /** Look for new versions of the app, and download them. */
+    val autoUpdate: Boolean = true,
 )
 
 /** Small app-private store. The token is excluded from backups because the manifest turns them off. */
@@ -60,6 +62,10 @@ class SettingsStore(context: Context) {
         ?: UUID.randomUUID().toString().also { id -> prefs.edit { putString(DEVICE, id) } }
 
     val lastServer: String get() = prefs.getString(SERVER, null).orEmpty()
+
+    var lastUpdateCheck: Long
+        get() = prefs.getLong(UPDATE_CHECK, 0)
+        set(value) = prefs.edit { putLong(UPDATE_CHECK, value) }
 
     fun update(change: (Settings) -> Settings) {
         _settings.update(change)
@@ -93,6 +99,7 @@ class SettingsStore(context: Context) {
     private companion object {
         const val SETTINGS = "settings"
         const val DEVICE = "device"
+        const val UPDATE_CHECK = "updateCheck"
         const val SERVER = "server"
         const val USER = "user"
         const val TOKEN = "token"

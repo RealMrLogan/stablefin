@@ -42,6 +42,7 @@ import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
+import io.github.realmrlogan.stablefin.update.UpdateState
 import java.util.Locale
 
 enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback("Playback"), Account("Server and account"), About("About") }
@@ -50,7 +51,8 @@ enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback
 fun SettingsScreen(model: SettingsModel, section: SettingsSection?, onSection: (SettingsSection?) -> Unit) {
     val rules by model.rules.collectAsStateWithLifecycle()
     val facts = SettingsFacts(model.server, model.hasCard, model.hasMobileData, model.limits, model.storageBytes)
-    SettingsContent(rules, facts, section, onSection, model::change, model.signOut)
+    val update by model.update.collectAsStateWithLifecycle()
+    SettingsContent(rules, facts, section, onSection, model::change, model.signOut, update, model::checkForUpdate, model::installUpdate)
 }
 
 /** What this device has. A setting that would do nothing here is not shown. */
@@ -77,6 +79,9 @@ fun SettingsContent(
     onSection: (SettingsSection?) -> Unit,
     onChange: ((Settings) -> Settings) -> Unit,
     onSignOut: () -> Unit,
+    update: UpdateState = UpdateState.Unknown,
+    onCheck: () -> Unit = {},
+    onUpdate: () -> Unit = {},
 ) {
     val window = currentWindow()
     val page = @Composable { open: SettingsSection ->
@@ -84,7 +89,7 @@ fun SettingsContent(
             SettingsSection.Downloads -> DownloadRules(rules, facts, onChange)
             SettingsSection.Playback -> Playback(rules, onChange)
             SettingsSection.Account -> SignOut(facts.server, onSignOut)
-            SettingsSection.About -> Words("Stablefin ${BuildConfig.VERSION_NAME}", Type.Body, Modifier.padding(vertical = 12.dp), color = Tide.Mist)
+            SettingsSection.About -> About(rules, update, onChange, onCheck, onUpdate)
         }
     }
     if (window.isWide) {
@@ -184,6 +189,26 @@ private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit
     if (rules.player == PlayerKind.Integrated) {
         Toggle("Player gestures", rules.gestures, "Swipe to seek or to change volume and brightness. Double-tap to skip. Hold for 2x speed.") { on -> onChange { it.copy(gestures = on) } }
     }
+}
+
+@Composable
+private fun About(rules: Settings, update: UpdateState, onChange: ((Settings) -> Settings) -> Unit, onCheck: () -> Unit, onUpdate: () -> Unit) {
+    val detail = when (update) {
+        UpdateState.Unknown -> null
+        UpdateState.Checking -> "Checking for an update"
+        UpdateState.Latest -> "This is the latest version"
+        UpdateState.Failed -> "Cannot check for updates. Check the internet connection."
+        is UpdateState.Ready -> "Version ${update.version} is ready"
+    }
+    Setting("Stablefin ${BuildConfig.VERSION_NAME}", detail) {
+        val fill = Modifier.fillMaxWidth()
+        if (update is UpdateState.Ready) {
+            ActionButton("Update", onUpdate, fill, Emphasis.Main)
+        } else {
+            ActionButton("Check now", onCheck, fill, enabled = update != UpdateState.Checking)
+        }
+    }
+    Toggle("Download updates automatically", rules.autoUpdate) { on -> onChange { it.copy(autoUpdate = on) } }
 }
 
 @Composable

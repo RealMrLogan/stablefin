@@ -35,6 +35,7 @@ import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.limits
 import io.github.realmrlogan.stablefin.download.usualChoice
 import io.github.realmrlogan.stablefin.ui.*
+import io.github.realmrlogan.stablefin.update.UpdateState
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -100,6 +101,12 @@ abstract class Screens(private val shape: String) {
     @Test fun signIn() = shoot("SignIn") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}) }
 
     @Test fun home() = shoot("Main", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
+
+    @Test fun homeWithUpdate() = shoot("Update", Tab.Home) { HomeContent(home, {}, {}, {}, "0.4.0") }
+
+    @Test fun about() = shoot("About", Tab.Settings) {
+        SettingsContent(Settings(), facts, SettingsSection.About, {}, {}, {}, UpdateState.Ready("0.4.0"))
+    }
 
     @Test fun library() = shoot("Library", Tab.Library) {
         val marks = listOf(Mark.OnTablet, Mark.Downloading(0.6f), null, Mark.Problem, Mark.PartOfShow(4, 6), null, null)
