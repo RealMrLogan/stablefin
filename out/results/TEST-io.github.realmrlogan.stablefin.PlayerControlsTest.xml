@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.realmrlogan.stablefin.PlayerControlsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-30T17:56:53.981Z" hostname="runnervmee2he" time="6.625">
+  <properties/>
+  <testcase name="a locked screen only offers to unlock" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="3.941"/>
+  <testcase name="buttons reach the player" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="0.278"/>
+  <testcase name="dragging moves both times, and only a release moves the video" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="0.121"/>
+  <testcase name="controls hide during playback and return on a tap" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="0.107"/>
+  <testcase name="controls stay while paused" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="0.082"/>
+  <testcase name="a panel keeps the controls open, and a tap closes only the panel" classname="io.github.realmrlogan.stablefin.PlayerControlsTest" time="0.107"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
