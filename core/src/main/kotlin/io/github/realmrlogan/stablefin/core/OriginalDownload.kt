@@ -49,9 +49,11 @@ internal class OriginalDownload(
                 val offset = if (append) have else 0L
                 response.header("Last-Modified")?.let(validator::writeText) ?: validator.delete()
                 val total = response.body.contentLength().let { if (it < 0) -1 else it + offset }
-                RandomAccessFile(part, "rw").use { out ->
-                    out.setLength(offset)
-                    out.seek(offset)
+                onStorage { RandomAccessFile(part, "rw") }.use { out ->
+                    onStorage {
+                        out.setLength(offset)
+                        out.seek(offset)
+                    }
                     copyReporting(response, out, offset, total, scope, onProgress)
                 }
             }
@@ -79,7 +81,7 @@ internal class OriginalDownload(
             scope.ensureActive()
             val read = input.read(buffer)
             if (read < 0) break
-            out.write(buffer, 0, read)
+            onStorage { out.write(buffer, 0, read) }
             written += read
             val now = nanoTime()
             if (now >= reportAt) {

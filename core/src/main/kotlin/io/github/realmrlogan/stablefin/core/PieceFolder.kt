@@ -2,7 +2,6 @@ package io.github.realmrlogan.stablefin.core
 
 import java.io.File
 import java.util.Locale
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 /** What a folder with converted pieces holds. [key] says what was asked for. */

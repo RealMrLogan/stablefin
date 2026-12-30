@@ -39,6 +39,9 @@ data class MadeVideo(val width: Int, val height: Int, val codec: VideoCodec)
 
 class LowSpaceException : IOException("Not enough free space")
 
+/** The phone, tablet or memory card did not take the file. The server and the network are fine. */
+class StorageException(message: String, cause: IOException? = null) : IOException(message, cause)
+
 class SourceChangedException : IOException("The video changed on the server")
 
 /** Downloads one video into its own folder and can carry on after any interruption. */
@@ -61,7 +64,7 @@ class Downloader(
         folder: File,
         onProgress: suspend (DownloadProgress) -> Unit = {},
     ): DownloadedMedia = withContext(Dispatchers.IO) {
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create the download folder")
+        if (!folder.isDirectory && !folder.mkdirs()) throw StorageException("Cannot create the download folder")
         when (request) {
             is DownloadRequest.Converted ->
                 ConvertedDownload(client, hasSpace, retrying, measureMs, restMs, maxConversions, nanoTime).download(request, PieceFolder(folder), onProgress)
