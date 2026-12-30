@@ -82,6 +82,20 @@ data class MediaSource(
 )
 
 @Serializable
+data class ChapterDto(val startPositionTicks: Long = 0, val name: String? = null)
+
+/** Small pictures of a video, one for each [interval] in milliseconds, on sheets of [tileWidth] by [tileHeight] pictures. */
+@Serializable
+data class TrickplayDto(
+    val width: Int = 0,
+    val height: Int = 0,
+    val tileWidth: Int = 0,
+    val tileHeight: Int = 0,
+    val thumbnailCount: Int = 0,
+    val interval: Int = 0,
+)
+
+@Serializable
 data class ItemDto(
     val id: String,
     val name: String = "",
@@ -99,6 +113,10 @@ data class ItemDto(
     val dateCreated: String? = null,
     val userData: UserData? = null,
     val mediaSources: List<MediaSource> = emptyList(),
+    /** Null in answers that leave it out. */
+    val chapters: List<ChapterDto>? = null,
+    /** By version of the video, then by width. */
+    val trickplay: Map<String, Map<String, TrickplayDto>>? = null,
 )
 
 @Serializable

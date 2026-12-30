@@ -3,8 +3,8 @@ package io.github.realmrlogan.stablefin
 import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.ItemType
-import io.github.realmrlogan.stablefin.download.closestTo
-import io.github.realmrlogan.stablefin.download.streamQualities
+import io.github.realmrlogan.stablefin.stream.closestTo
+import io.github.realmrlogan.stablefin.stream.streamQualities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

@@ -8,19 +8,8 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-@Serializable
-enum class PlayerKind(val label: String) {
-    /** ExoPlayer with its own controls and gestures, like the integrated player in the Jellyfin app. */
-    @SerialName("Standard")
-    Integrated("Integrated"),
-
-    /** Larger buttons, and a line that says where the video plays from. */
-    Stablefin("Stablefin"),
-}
 
 @Serializable
 data class Settings(
@@ -34,10 +23,11 @@ data class Settings(
     val wifiOnly: Boolean = true,
     val onlyWhileCharging: Boolean = false,
     val keepFreeGigabytes: Int = 2,
-    val player: PlayerKind = PlayerKind.Integrated,
-    /** Only the integrated player has them. */
+    /** Whether swipes, double taps and long presses on the video do something. */
     val gestures: Boolean = true,
-    /** The last quality chosen while streaming, in bits per second. Null is the original file. */
+    /** Whether the player chooses the quality of a stream, and changes it when the connection or the server slows down. */
+    val autoQuality: Boolean = true,
+    /** The quality to stream in without [autoQuality], in bits per second. Null is the original file. */
     val streamBitrate: Int? = 4_000_000,
     /** Look for new versions of the app, and download them. */
     val autoUpdate: Boolean = true,

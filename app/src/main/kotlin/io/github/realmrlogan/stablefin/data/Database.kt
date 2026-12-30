@@ -52,6 +52,9 @@ data class ItemEntity(
     val sourceFrameRate: Double? = null,
     val container: String? = null,
     val tracks: List<Track> = emptyList(),
+    @ColumnInfo(defaultValue = "") val chapters: List<Chapter> = emptyList(),
+    /** Null if the server has not made any preview pictures, which it does not do by default. */
+    val trickplay: Trickplay? = null,
     // Watch state.
     val positionTicks: Long = 0,
     val played: Boolean = false,
@@ -274,8 +277,8 @@ class OnlyH264 : AutoMigrationSpec {
 
 @Database(
     entities = [ItemEntity::class, DownloadEntity::class],
-    version = 5,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4), AutoMigration(4, 5)],
+    version = 6,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)],
 )
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {

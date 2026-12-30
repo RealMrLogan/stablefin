@@ -9,6 +9,8 @@ data class HlsSegment(val url: HttpUrl, val seconds: Double)
 /** What the server says it is making. Nulls mean that it did not say. */
 data class HlsVariant(val url: HttpUrl, val width: Int?, val height: Int?, val codec: VideoCodec?)
 
+data class MasterVariant(val url: HttpUrl, val bitrate: Int, val resolution: Resolution)
+
 object HlsPlaylist {
     /** Returns the first variant of a master playlist, or null if [text] already lists segments. */
     fun firstVariant(text: String, base: HttpUrl): HlsVariant? {
@@ -43,6 +45,15 @@ object HlsPlaylist {
             }
         }
         return result
+    }
+
+    /** Offers the same video at several bitrates. Every variant is H.264 with AAC sound, as this app asks for. */
+    fun master(variants: List<MasterVariant>): String = buildString {
+        appendLine("#EXTM3U")
+        for ((url, bitrate, resolution) in variants) {
+            appendLine("#EXT-X-STREAM-INF:BANDWIDTH=$bitrate,RESOLUTION=${resolution.maxWidth}x${resolution.height},CODECS=\"avc1.640029,mp4a.40.2\"")
+            appendLine(url)
+        }
     }
 
     /** A playlist whose segments sit next to it on disk. */

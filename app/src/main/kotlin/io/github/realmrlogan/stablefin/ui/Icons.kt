@@ -33,6 +33,12 @@ object Icons {
     val Trash by icon("M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13")
 
     val Restart by icon("M6 5v14M19 5L9 12l10 7z")
+    val Info by icon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 11v5.5M12 7.5v.01")
+    val Sound by icon("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11")
+    val Subtitles by icon("M4 5h16v14H4zM7 11h5M15 11h2M7 15h2M12 15h5")
+    val Speed by icon("M5.5 18.5a9 9 0 1 1 13 0M12 14l4-5")
+    val Zoom by icon("M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5")
+    val Lock by icon("M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11")
     val Heart by icon("M12 20L4.6 12.6a4.7 4.7 0 0 1 6.7-6.6l.7.7.7-.7a4.7 4.7 0 0 1 6.7 6.6z")
 
     private fun icon(path: String, filled: Boolean = false, stroke: Float = 2f) = lazy(LazyThreadSafetyMode.NONE) {

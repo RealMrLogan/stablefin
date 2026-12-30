@@ -1,6 +1,7 @@
 package io.github.realmrlogan.stablefin.ui
 
 import android.content.Context
+import android.os.Handler
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -18,23 +19,38 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import io.github.realmrlogan.stablefin.core.Downloader
 import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
-import io.github.realmrlogan.stablefin.core.TrackChoice
+import io.github.realmrlogan.stablefin.data.Chapter
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Library
-import io.github.realmrlogan.stablefin.data.PlayerKind
+import io.github.realmrlogan.stablefin.data.PreviewPictures
+import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.SettingsStore
+import io.github.realmrlogan.stablefin.data.Track
+import io.github.realmrlogan.stablefin.data.Trickplay
 import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.Downloads
-import io.github.realmrlogan.stablefin.download.StreamQuality
 import io.github.realmrlogan.stablefin.download.audioTracks
-import io.github.realmrlogan.stablefin.download.closestTo
 import io.github.realmrlogan.stablefin.download.defaultAudio
-import io.github.realmrlogan.stablefin.download.streamQualities
+import io.github.realmrlogan.stablefin.stream.AutoTrackSelection
+import io.github.realmrlogan.stablefin.stream.LoadTimes
+import io.github.realmrlogan.stablefin.stream.PatientLoads
+import io.github.realmrlogan.stablefin.stream.SlowStream
+import io.github.realmrlogan.stablefin.stream.Stream
+import io.github.realmrlogan.stablefin.stream.StreamQuality
+import io.github.realmrlogan.stablefin.stream.Streams
+import io.github.realmrlogan.stablefin.stream.closestTo
+import io.github.realmrlogan.stablefin.stream.forAutomatic
+import io.github.realmrlogan.stablefin.stream.streamQualities
 import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
@@ -44,6 +60,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -53,17 +73,22 @@ data class PlayerOption(val label: String, val selected: Boolean, val choose: ()
 
 data class PlayerState(
     val title: String = "",
-    val source: String = "",
     val local: Boolean = true,
     val playing: Boolean = false,
     val buffering: Boolean = true,
+    /** The connection went away. Playback goes on by itself once it is back. */
+    val reconnecting: Boolean = false,
     val durationMs: Long = 0,
+    val chapters: List<Chapter> = emptyList(),
+    val previews: PreviewSource? = null,
     val audio: List<PlayerOption> = emptyList(),
     val subtitles: List<PlayerOption> = emptyList(),
     /** Empty while a file on this device plays. */
     val qualities: List<PlayerOption> = emptyList(),
     val speed: Float = 1f,
     val error: String? = null,
+    /** Whether it makes sense to try again after the [error]. */
+    val canRetry: Boolean = false,
     /** Something that went wrong without stopping the video. */
     val notice: String? = null,
     val ended: Boolean = false,
@@ -83,52 +108,69 @@ class PlayerModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
-    private var streamSession: String? = null
-    private var runtimeTicks = 0L
-    private var qualities = emptyList<StreamQuality>()
-    private var quality: StreamQuality? = null
-    private var changing: Job? = null
-
-    /** The sound track chosen while the original file streamed, by its number on the server. */
-    private var audioIndex: Int? = null
-
-    /** Which player screen the person chose. */
-    val kind: PlayerKind get() = settings.settings.value.player
 
     val gestures: Boolean get() = settings.settings.value.gestures
 
-    val player: ExoPlayer = run {
-        val network = OkHttpDataSource.Factory(http)
-            .setDefaultRequestProperties(connection.client.value?.let { mapOf("Authorization" to it.authorizationHeader) }.orEmpty())
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, network)))
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(30_000)
-            .build()
-            .apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguage(settings.settings.value.audioLanguage).build() }
-    }
+    private val streams = Streams { connection.client.value }
+
+    /** Null while a file on this device plays. The player also reads it from its own thread. */
+    @Volatile
+    private var stream: Stream? = null
+    private var item: ItemEntity? = null
+    private var download: DownloadEntity? = null
+    private var qualities = emptyList<StreamQuality>()
+
+    /** The sound track chosen for a converted stream, which holds only one. */
+    private var audio: Track? = null
+
+    /** Whether automatic quality has left the original file because it loaded too slowly. */
+    private var leftOriginal = false
+    private val slowStream = SlowStream()
+    private var changing: Job? = null
+    private var reconnects = 0
+
+    private val network = DefaultBandwidthMeter.getSingletonInstance(context)
+    private val sources = DefaultMediaSourceFactory(
+        DefaultDataSource.Factory(
+            context,
+            OkHttpDataSource.Factory(http)
+                .setDefaultRequestProperties(connection.client.value?.let { mapOf("Authorization" to it.authorizationHeader) }.orEmpty()),
+        ),
+    ).setLoadErrorHandlingPolicy(PatientLoads())
+
+    val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(sources)
+        .setTrackSelector(DefaultTrackSelector(context, AutoTrackSelection.Factory { stream?.auto }))
+        .setBandwidthMeter(network)
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setSeekBackIncrementMs(10_000)
+        .setSeekForwardIncrementMs(30_000)
+        .build()
+        .apply {
+            val rules = settings.settings.value
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setPreferredAudioLanguage(rules.audioLanguage)
+                .setPreferredTextLanguage(rules.subtitleLanguage)
+                // The list of qualities already leaves out what this device cannot show.
+                .clearViewportSizeConstraints()
+                .build()
+        }
 
     init {
-        player.addListener(object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) = publish()
-
-            override fun onPlayerError(error: PlaybackException) {
-                val network = error.errorCode / 1000 == PlaybackException.ERROR_CODE_IO_UNSPECIFIED / 1000
-                if (isUnconverted && (_state.value.local || !network)) playConverted() else fail("Streaming stopped. Check the network connection.")
-            }
-
-            // Without this, a video with an unknown format would play as sound over a black screen, or in silence.
-            override fun onTracksChanged(tracks: Tracks) {
-                val missing = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it) }
-                if (missing && isUnconverted) playConverted()
-            }
-        })
+        player.addListener(Events())
+        player.addAnalyticsListener(Loads())
         viewModelScope.launch { open() }
+        viewModelScope.launch { followDetails() }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(1_000)
+                watchOriginal()
+            }
+        }
         viewModelScope.launch {
             while (isActive) {
                 delay(SAVE_EVERY_MS)
@@ -137,66 +179,84 @@ class PlayerModel(
         }
     }
 
-    /** Whether the player got a file as it is, which may hold something this device cannot play. */
-    private val isUnconverted: Boolean get() = _state.value.local || quality?.spec == null
+    // region Starting
 
     private suspend fun open() {
         val item = library.get(id) ?: return fail("This video is not in the library.")
-        val download = downloads.finished(id)
-        runtimeTicks = item.runtimeTicks
-        val media = if (download != null) localMedia(download) else firstStream(item)
-        _state.value = _state.value.copy(
-            title = item.fullTitle,
-            local = download != null,
-            source = download?.let { "Playing from ${Format.place(it)}, ${it.qualityLabel}" } ?: STREAMING,
-        )
-        if (media == null) return
-        player.setMediaItem(media, item.positionTicks / TICKS_PER_MS)
+        this.item = item
+        download = downloads.finished(id)
+        _state.update { it.copy(title = item.fullTitle, local = download != null) }
         player.playWhenReady = true
+        val start = item.positionTicks / TICKS_PER_MS
+        val saved = download
+        if (saved == null) startStream(start) else localMedia(saved)?.let { play(null, it, start) }
+    }
+
+    /** Chapters and preview pictures may arrive from the server after playback starts. */
+    private suspend fun followDetails() {
+        viewModelScope.launch { connection.attempt { library.refreshItem(id) } }
+        library.observe(id).filterNotNull().map { it.chapters to it.trickplay }.distinctUntilChanged().collect { (chapters, trickplay) ->
+            val folder = downloads.finished(id)?.folder?.let(::File)
+            val previews = trickplay?.let { PreviewSource(it, PreviewPictures(id, it, folder) { connection.client.value }) }
+            _state.update { it.copy(chapters = chapters, previews = previews) }
+        }
+    }
+
+    private suspend fun startStream(positionMs: Long) {
+        try {
+            val stream = openStream(settings.settings.value)
+            play(stream, stream.media, positionMs)
+        } catch (e: IOException) {
+            Log.i(TAG, "No stream: $e")
+            reconnect(positionMs)
+        }
+    }
+
+    /** [withOriginal] is off once this device has failed to play that file. */
+    private suspend fun knowQualities(withOriginal: Boolean = true): ItemEntity {
+        val known = item
+        // The page of a video loads its details, but a video can also start from another page.
+        if (known?.sourceCodec == null) connection.attempt { library.refreshItem(id) }
+        val item = library.get(id) ?: known ?: throw IOException("The video is gone")
+        this.item = item
+        if (qualities.isEmpty()) qualities = item.streamQualities(DeviceDecoders, settings.settings.value.audioLanguage)
+        if (!withOriginal) qualities = qualities.filter { it.spec != null }
+        return item
+    }
+
+    private suspend fun openStream(rules: Settings): Stream {
+        val item = knowQualities()
+        if (!rules.autoQuality) {
+            val quality = qualities.closestTo(rules.streamBitrate)
+            return if (quality.spec == null) streams.original(item, quality) else convert(item, listOf(quality), 0)
+        }
+        val speed = streams.measure()
+        val original = qualities.firstOrNull { it.spec == null }
+        val needed = (item.sourceBitrate ?: Long.MAX_VALUE) / SAFE_SHARE
+        if (original != null && !leftOriginal && speed >= needed) return streams.original(item, original)
+        return convert(item, qualities.forAutomatic(), if (speed > 0) (speed * SAFE_SHARE).toInt() else UNKNOWN_START)
+    }
+
+    private suspend fun convert(item: ItemEntity, qualities: List<StreamQuality>, startBitrate: Int) =
+        streams.converted(item, qualities, startBitrate, audio ?: item.defaultAudio(settings.settings.value.audioLanguage))
+
+    private fun play(next: Stream?, media: MediaItem, positionMs: Long) {
+        val old = stream
+        stream = next
+        slowStream.jumped()
+        val source = sources.createMediaSource(media)
+        // On the player's own thread, so that the time of a piece counts before the next one is chosen.
+        next?.auto?.let { source.addEventListener(Handler(player.playbackLooper), LoadTimes(next, it, ::stop)) }
+        player.setWakeMode(if (next == null) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK)
+        _state.update { it.copy(local = next == null, error = null, buffering = true) }
+        player.setMediaSource(source, positionMs)
         player.prepare()
+        if (old != null) stop(old.sessions)
     }
 
-    /** Replaces a file this device cannot play with a converted stream, from the same position. */
-    private fun playConverted() {
-        val position = player.currentPosition
-        player.stop()
-        _state.value = _state.value.copy(local = false, source = STREAMING, buffering = true)
-        viewModelScope.launch {
-            val item = library.get(id)
-            if (item == null || !connection.online.value) {
-                return@launch fail("This $thisDevice cannot play this file. Connect to your server to stream a converted copy.")
-            }
-            qualities = item.streamQualities().filter { it.spec != null }
-            val media = tryStream(item, qualities.closestTo(settings.settings.value.streamBitrate ?: Int.MAX_VALUE))
-            if (media == null) return@launch fail(CANNOT_START)
-            player.setMediaItem(media, position)
-            player.prepare()
-        }
-    }
-
-    /** Goes on from the same position in another quality. The old stream plays until the new one is there. */
-    private fun change(to: StreamQuality) {
-        if (to == quality && _state.value.error == null) return
-        changing?.cancel()
-        changing = viewModelScope.launch {
-            val old = streamSession
-            val item = library.get(id) ?: return@launch
-            val media = tryStream(item, to)
-            if (media == null) {
-                _state.value = _state.value.copy(notice = "Cannot change the quality. Check the network connection.")
-                return@launch
-            }
-            settings.update { it.copy(streamBitrate = to.bitrate) }
-            _state.value = _state.value.copy(error = null, buffering = true)
-            player.setMediaItem(media, player.currentPosition)
-            player.prepare()
-            // The server would go on converting for nobody.
-            if (old != null) connection.attempt { connection.client.value?.stopTranscode(old) }
-        }
-    }
-
-    fun forgetNotice() {
-        _state.value = _state.value.copy(notice = null)
+    /** The server would go on converting for nobody. */
+    private fun stop(sessions: List<String>) {
+        if (sessions.isNotEmpty()) appScope.launch { connection.attempt { streams.stop(sessions) } }
     }
 
     private fun localMedia(download: DownloadEntity): MediaItem? {
@@ -218,59 +278,169 @@ class PlayerModel(
             .build()
     }
 
-    private fun ItemEntity.streamQualities() = streamQualities(DeviceDecoders, settings.settings.value.audioLanguage)
+    // endregion
 
-    private suspend fun firstStream(known: ItemEntity): MediaItem? {
-        // The page of a video loads its details, but a video can also start from another page.
-        if (known.sourceCodec == null) connection.attempt { library.refreshItem(id) }
-        val item = library.get(id) ?: known
-        qualities = item.streamQualities()
-        val media = tryStream(item, qualities.closestTo(settings.settings.value.streamBitrate))
-        if (media == null) fail(CANNOT_START)
-        return media
-    }
+    // region Changing the stream
 
-    /** Asks the server for a stream. Returns null, and changes nothing, if that fails. */
-    private suspend fun tryStream(item: ItemEntity, wanted: StreamQuality): MediaItem? {
-        val client = connection.client.value ?: return null
-        val media = if (wanted.spec == null) {
-            streamSession = null
-            MediaItem.Builder().setUri(client.originalStreamUrl(item.id).toString()).build()
-        } else {
-            val audio = audioIndex ?: item.defaultAudio(settings.settings.value.audioLanguage)?.index
-            val started = try {
-                client.startTranscode(item.id, wanted.spec, TrackChoice(audio))
+    /** Goes on from the same position in another stream. The old one plays until the server has the new one ready. */
+    private fun change(quietly: Boolean = false, then: () -> Unit = {}, open: suspend () -> Stream) {
+        changing?.cancel()
+        changing = viewModelScope.launch {
+            var next: Stream? = null
+            try {
+                next = open()
+                streams.warmUp(next, player.currentPosition + 1_000)
+                play(next, next.media, player.currentPosition)
+                then()
             } catch (e: IOException) {
-                Log.i("PlayerModel", "No stream: $e")
-                return null
+                Log.i(TAG, "No other stream: $e")
+                if (!quietly) _state.update { it.copy(notice = "Cannot change this now. Check the network connection.") }
+            } finally {
+                if (next != null && stream !== next) stop(next.sessions)
             }
-            streamSession = started.playSessionId
-            MediaItem.Builder().setUri(started.playlistUrl.toString()).setMimeType(MimeTypes.APPLICATION_M3U8).build()
         }
-        quality = wanted
-        return media
     }
 
-    private fun fail(message: String) {
-        _state.value = _state.value.copy(error = message, buffering = false)
+    private fun choose(quality: StreamQuality?) {
+        val rules = settings.settings.value.copy(autoQuality = quality == null, streamBitrate = quality?.bitrate)
+        if (quality == null) leftOriginal = false
+        change(then = { settings.update { it.copy(autoQuality = rules.autoQuality, streamBitrate = rules.streamBitrate) } }) { openStream(rules) }
     }
 
-    private fun publish() {
-        _state.value = _state.value.copy(
+    private fun choose(track: Track) {
+        audio = track
+        val playing = stream ?: return
+        change { convert(knowQualities(), playing.qualities, playing.quality.bitrate ?: UNKNOWN_START) }
+    }
+
+    /** Replaces a file this device cannot play with a converted stream, from the same position. */
+    private fun playConverted() {
+        val position = player.currentPosition
+        player.stop()
+        _state.update { it.copy(local = false, buffering = true) }
+        viewModelScope.launch {
+            try {
+                knowQualities(withOriginal = false)
+                if (connection.online.value) startStream(position) else fail("This $thisDevice cannot play this file. Connect to your server to stream a converted copy.")
+            } catch (e: IOException) {
+                fail(CANNOT_START, canRetry = true)
+            }
+        }
+    }
+
+    /** Automatic quality can only choose among conversions, so it leaves the original file when that is too slow. */
+    private fun watchOriginal() {
+        val playing = stream?.takeIf { it.isOriginal } ?: return
+        val isSlow = slowStream.isTooSlow(
+            bufferedMs = player.totalBufferedDuration,
             playing = player.isPlaying,
-            buffering = player.playbackState == Player.STATE_BUFFERING,
+            stalled = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady,
+            complete = player.bufferedPosition >= player.duration - 1_000,
+        )
+        if (!isSlow || !settings.settings.value.autoQuality || changing?.isActive == true) return
+        slowStream.jumped()
+        change(quietly = true, then = { leftOriginal = true }) {
+            val limit = minOf(network.bitrateEstimate, playing.quality.bitrate?.toLong() ?: Long.MAX_VALUE)
+            convert(knowQualities(), qualities.forAutomatic(), (limit * SAFE_SHARE).toInt())
+        }
+    }
+
+    // endregion
+
+    // region Reconnecting
+
+    /** Opens the stream again, with longer and longer waits. Short gaps never get here, because loads repeat by themselves. */
+    private fun reconnect(positionMs: Long) {
+        val wait = RECONNECT_WAITS.getOrNull(reconnects++) ?: return fail(STOPPED, canRetry = true)
+        _state.update { it.copy(reconnecting = true, buffering = true, error = null) }
+        changing?.cancel()
+        changing = viewModelScope.launch {
+            delay(wait)
+            startStream(positionMs)
+        }
+    }
+
+    fun retry() {
+        reconnects = 0
+        reconnect(player.currentPosition.takeIf { it > 0 } ?: ((item?.positionTicks ?: 0) / TICKS_PER_MS))
+    }
+
+    // endregion
+
+    fun forgetNotice() = _state.update { it.copy(notice = null) }
+
+    private fun fail(message: String, canRetry: Boolean = false) =
+        _state.update { it.copy(error = message, canRetry = canRetry, buffering = false, reconnecting = false) }
+
+    private inner class Events : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish()
+
+        override fun onPlayerError(error: PlaybackException) {
+            val isNetwork = error.errorCode / 1000 == PlaybackException.ERROR_CODE_IO_UNSPECIFIED / 1000
+            when {
+                _state.value.local || (stream?.isOriginal == true && !isNetwork) -> playConverted()
+                isNetwork -> reconnect(player.currentPosition)
+                else -> fail(STOPPED, canRetry = true)
+            }
+        }
+
+        // Without this, a video with an unknown format would play as sound over a black screen, or in silence.
+        override fun onTracksChanged(tracks: Tracks) {
+            val missing = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it) }
+            if (missing && (_state.value.local || stream?.isOriginal == true)) playConverted()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) reconnects = 0
+        }
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) slowStream.jumped()
+        }
+    }
+
+    /** Notices when the connection goes away and comes back, while the player keeps trying. */
+    private inner class Loads : AnalyticsListener {
+        override fun onLoadError(time: AnalyticsListener.EventTime, load: LoadEventInfo, data: MediaLoadData, error: IOException, wasCanceled: Boolean) {
+            if (stream != null && !wasCanceled) _state.update { it.copy(reconnecting = true) }
+        }
+
+        override fun onLoadCompleted(time: AnalyticsListener.EventTime, load: LoadEventInfo, data: MediaLoadData) {
+            if (_state.value.reconnecting) _state.update { it.copy(reconnecting = false) }
+        }
+    }
+
+    private fun publish() = _state.update {
+        it.copy(
+            playing = player.isPlaying,
+            buffering = it.error == null && (player.playbackState == Player.STATE_BUFFERING || it.reconnecting && player.playbackState == Player.STATE_IDLE),
             ended = player.playbackState == Player.STATE_ENDED,
-            durationMs = player.duration.takeIf { it > 0 } ?: 0,
-            audio = options(C.TRACK_TYPE_AUDIO),
-            subtitles = options(C.TRACK_TYPE_TEXT).let { found ->
+            durationMs = player.duration.takeIf { duration -> duration > 0 } ?: it.durationMs,
+            audio = audioOptions(),
+            subtitles = trackOptions(C.TRACK_TYPE_TEXT).let { found ->
                 if (found.isEmpty()) found else listOf(PlayerOption("Off", found.none { it.selected }) { showSubtitles(null) }) + found
             },
-            qualities = if (_state.value.local) emptyList() else qualities.map { PlayerOption(it.label, it == quality) { change(it) } },
+            qualities = if (stream == null) emptyList() else qualityOptions(),
             speed = player.playbackParameters.speed,
         )
     }
 
-    private fun options(type: Int): List<PlayerOption> = player.currentTracks.groups
+    private fun qualityOptions(): List<PlayerOption> {
+        val auto = settings.settings.value.autoQuality
+        val playing = stream?.quality
+        return listOf(PlayerOption("Automatic", auto) { choose(null as StreamQuality?) }) +
+            qualities.map { PlayerOption(it.label, !auto && it == playing) { choose(it) } }
+    }
+
+    private fun audioOptions(): List<PlayerOption> {
+        val playing = stream
+        if (playing == null || playing.isOriginal) return trackOptions(C.TRACK_TYPE_AUDIO)
+        val item = item ?: return emptyList()
+        val current = audio ?: item.defaultAudio(settings.settings.value.audioLanguage)
+        return item.audioTracks.map { PlayerOption(it.label, it == current) { choose(it) } }
+    }
+
+    private fun trackOptions(type: Int): List<PlayerOption> = player.currentTracks.groups
         .filter { it.type == type && it.isSupported }
         .mapIndexed { index, group ->
             val format = group.getTrackFormat(0)
@@ -279,41 +449,58 @@ class PlayerModel(
         }
 
     private fun use(group: Tracks.Group, number: Int) {
-        val streamsOriginal = !_state.value.local && quality?.spec == null
-        if (streamsOriginal) viewModelScope.launch { audioIndex = library.get(id)?.audioTracks?.getOrNull(number)?.index }
+        if (stream?.isOriginal == true) audio = item?.audioTracks?.getOrNull(number)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
     }
 
     private fun showSubtitles(group: Tracks.Group?) {
         val builder = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
-        if (group != null) builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+        // The language stays chosen when the quality changes.
+        if (group != null) builder.setPreferredTextLanguage(group.getTrackFormat(0).language).setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
         player.trackSelectionParameters = builder.build()
     }
 
+    fun details(): PlayerDetails = playerDetails(player, item, download, stream, leftOriginal, network.bitrateEstimate)
+
     fun save() {
         if (player.playbackState == Player.STATE_IDLE) return
-        val position = if (player.playbackState == Player.STATE_ENDED) runtimeTicks else player.currentPosition * TICKS_PER_MS
+        val position = currentTicks()
         if (position <= 0) return
         appScope.launch { library.recordProgress(id, position, runtimeTicks) }
     }
 
+    private val runtimeTicks: Long get() = item?.runtimeTicks ?: 0
+
+    private fun currentTicks() = if (player.playbackState == Player.STATE_ENDED) runtimeTicks else player.currentPosition * TICKS_PER_MS
+
     override fun onCleared() {
-        val position = if (player.playbackState == Player.STATE_ENDED) runtimeTicks else player.currentPosition * TICKS_PER_MS
-        val session = streamSession
+        val position = currentTicks()
+        val sessions = stream?.sessions.orEmpty()
         player.release()
         appScope.launch {
             if (position > 0) library.recordProgress(id, position, runtimeTicks)
-            connection.attempt {
-                if (session != null) connection.client.value?.stopTranscode(session)
-                library.sendChanges()
-            }
+            connection.attempt { library.sendChanges() }
+            connection.attempt { streams.stop(sessions) }
         }
     }
 
     private companion object {
+        const val TAG = "PlayerModel"
         const val SAVE_EVERY_MS = 10_000L
         const val CANNOT_START = "Cannot start streaming. Check the network connection."
-        const val STREAMING = "Streaming from your server"
+        const val STOPPED = "Streaming stopped. Check the network connection."
+
+        /** The part of the measured speed that a stream may use. */
+        const val SAFE_SHARE = 0.65
+
+        /** Where to start when the speed is not known. */
+        const val UNKNOWN_START = 2_500_000
+
+        /** About four minutes in all. */
+        val RECONNECT_WAITS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 60_000L, 60_000L, 60_000L)
     }
 }
+
+/** The pictures to show while someone looks for a place in the video. */
+class PreviewSource(val trickplay: Trickplay, val pictures: PreviewPictures)

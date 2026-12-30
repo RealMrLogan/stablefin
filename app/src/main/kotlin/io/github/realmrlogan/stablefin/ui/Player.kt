@@ -1,31 +1,24 @@
 package io.github.realmrlogan.stablefin.ui
 
+import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,8 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -42,52 +33,21 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import io.github.realmrlogan.stablefin.data.PlayerKind
-import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 import kotlinx.coroutines.delay
 
+@SuppressLint("ClickableViewAccessibility") // The controls on top can do everything that a gesture does.
+@OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val player = model.player
-    FullScreen()
-    LifecycleStartEffect(player) {
-        onStopOrDispose {
-            player.pause()
-            model.save()
-        }
-    }
-    LaunchedEffect(state.ended) { if (state.ended) onBack() }
-    Box(Modifier.fillMaxSize()) {
-        when (model.kind) {
-            PlayerKind.Integrated -> IntegratedPlayer(player, state, model.gestures, onBack)
-            PlayerKind.Stablefin -> StablefinPlayer(player, state, onBack)
-        }
-        state.notice?.let { notice ->
-            LaunchedEffect(notice) {
-                delay(NOTICE_MS)
-                model.forgetNotice()
-            }
-            Pill(notice, Modifier.align(Alignment.TopCenter))
-        }
-    }
-}
-
-private const val NOTICE_MS = 5_000L
-
-/** A short message over the video. */
-@Composable
-fun Pill(text: String, modifier: Modifier = Modifier) = Words(
-    text,
-    Type.Section,
-    modifier.padding(top = 84.dp).clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Deep).padding(20.dp, 12.dp),
-)
-
-@Composable
-private fun StablefinPlayer(player: Player, state: PlayerState, onBack: () -> Unit) {
+    val activity = LocalActivity.current ?: return
+    val touch = remember(player, activity) { PlayerTouch(player, activity) }
+    val overlay = remember { PlayerOverlay() }
     val actions = remember(player, onBack) {
         PlayerActions(
             back = onBack,
@@ -96,60 +56,118 @@ private fun StablefinPlayer(player: Player, state: PlayerState, onBack: () -> Un
             forward = player::seekForward,
             seek = player::seekTo,
             speed = player::setPlaybackSpeed,
+            zoom = { touch.zoomed = !touch.zoomed },
+            retry = model::retry,
         )
     }
+    FullScreen()
+    DisposableEffect(touch) { onDispose(touch::release) }
+    LifecycleStartEffect(player) {
+        onStopOrDispose {
+            player.pause()
+            model.save()
+        }
+    }
+    LaunchedEffect(state.ended) { if (state.ended) onBack() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { context ->
                 PlayerView(context).apply {
                     useController = false
                     keepScreenOn = true
+                    if (model.gestures) {
+                        touch.onTap = overlay::tap
+                        setOnTouchListener(PlayerGestures(context, touch))
+                    } else {
+                        setOnClickListener { overlay.tap() }
+                    }
                     this.player = player
                 }
             },
+            update = { it.resizeMode = if (touch.zoomed) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
-        TouchLayer(state, player::getCurrentPosition, actions)
+        Overlay(state, overlay, touch.zoomed, { Progress(player.currentPosition, player.bufferedPosition) }, model::details, actions)
+        val message = touch.message ?: state.notice ?: "Connection lost. Reconnecting".takeIf { state.reconnecting && state.buffering }
+        if (message != null) Pill(message, Modifier.align(Alignment.TopCenter))
+        LaunchedEffect(touch.message, touch.isTouching) {
+            if (touch.isTouching) return@LaunchedEffect
+            delay(MESSAGE_MS)
+            touch.message = null
+        }
+        LaunchedEffect(state.notice) {
+            delay(NOTICE_MS)
+            model.forgetNotice()
+        }
+    }
+}
+
+private const val MESSAGE_MS = 800L
+private const val NOTICE_MS = 5_000L
+
+/** A short message over the video. */
+@Composable
+private fun Pill(text: String, modifier: Modifier = Modifier) = Words(
+    text,
+    Type.Section,
+    modifier.padding(top = 84.dp).clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Deep).padding(20.dp, 12.dp),
+)
+
+data class Progress(val positionMs: Long, val loadedMs: Long)
+
+/** What lies over the video: the controls, one open panel at most, or nothing. */
+class PlayerOverlay {
+    var controls by mutableStateOf(true)
+    var locked by mutableStateOf(false)
+    var panel by mutableStateOf<PlayerPanel?>(null)
+
+    /** Where a finger on the progress bar is. */
+    var target by mutableStateOf<Long?>(null)
+
+    /** Counts the touches, because the controls stay for a while after each one. */
+    var touches by mutableIntStateOf(0)
+
+    fun tap() {
+        if (panel != null) panel = null else controls = !controls
     }
 }
 
 /** Shows the controls on a tap, hides them during playback, and ignores everything but Unlock while locked. */
 @Composable
-fun TouchLayer(state: PlayerState, positionMs: () -> Long, actions: PlayerActions) {
-    var controls by remember { mutableStateOf(true) }
-    var locked by remember { mutableStateOf(false) }
-    var touches by remember { mutableIntStateOf(0) }
-    var choosing by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = locked) { controls = true }
-    LaunchedEffect(controls, locked, state.playing, touches, choosing) {
-        if (controls && state.playing && !choosing) {
+fun Overlay(
+    state: PlayerState,
+    overlay: PlayerOverlay,
+    zoomed: Boolean,
+    progress: () -> Progress,
+    details: () -> PlayerDetails,
+    actions: PlayerActions,
+) = with(overlay) {
+    BackHandler(enabled = locked || panel != null) { if (locked) controls = true else panel = null }
+    LaunchedEffect(controls, locked, state.playing, touches, panel, target) {
+        if (controls && state.playing && panel == null && target == null) {
             delay(HIDE_AFTER_MS)
             controls = false
         }
     }
-    Box(
-        Modifier.fillMaxSize().clickable(
-            remember { MutableInteractionSource() },
-            indication = null,
-            onClickLabel = "Show or hide the controls",
-        ) { controls = !controls },
-    ) {
+    Box(Modifier.fillMaxSize()) {
         when {
-            locked -> if (controls) {
-                ActionButton("Unlock", { locked = false }, Modifier.align(Alignment.BottomEnd).padding(28.dp))
+            locked -> Box(
+                Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show the unlock button") { controls = true },
+            ) {
+                if (controls) ActionButton("Unlock", { locked = false }, Modifier.align(Alignment.BottomEnd).padding(24.dp), icon = Icons.Lock)
             }
             controls || state.error != null -> {
-                var position by remember { mutableLongStateOf(positionMs()) }
-                LaunchedEffect(positionMs) {
+                var now by remember { mutableStateOf(progress()) }
+                LaunchedEffect(progress, target, touches) {
                     while (true) {
-                        position = positionMs()
+                        now = progress()
                         delay(500)
                     }
                 }
-                PlayerControls(state, position, actions.copy(lock = { locked = true }, touched = { touches++ }, choosing = { choosing = it }))
+                PlayerControls(state, now, overlay, zoomed, details, actions)
             }
+            state.buffering -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), color = Tide.Buoy)
         }
     }
 }
@@ -163,113 +181,9 @@ data class PlayerActions(
     val forward: () -> Unit = {},
     val seek: (Long) -> Unit = {},
     val speed: (Float) -> Unit = {},
-    val lock: () -> Unit = {},
-    val touched: () -> Unit = {},
-    /** Says when a menu opens or closes, because the controls must not hide under it. */
-    val choosing: (Boolean) -> Unit = {},
+    val zoom: () -> Unit = {},
+    val retry: () -> Unit = {},
 )
-
-@Composable
-fun PlayerControls(state: PlayerState, positionMs: Long, actions: PlayerActions) {
-    fun touch(block: () -> Unit): () -> Unit = {
-        actions.touched()
-        block()
-    }
-    Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().background(Tide.Deep).padding(28.dp, 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconAction(Icons.Back, "Back", actions.back)
-            Words(state.title, Type.Panel, Modifier.weight(1f), maxLines = 1)
-            if (state.local && state.source.isNotEmpty()) MarkBadge(Mark.OnTablet, size = 24.dp)
-            Words(state.source, Type.Label)
-        }
-        if (state.error != null) {
-            Panel(Modifier.align(Alignment.Center)) { Words(state.error, Type.Lead, Modifier.width(460.dp)) }
-            if (state.qualities.isNotEmpty()) {
-                OptionPicker("Quality", state.qualities, actions.choosing, Modifier.align(Alignment.BottomStart).padding(28.dp))
-            }
-        } else {
-            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundControl(76.dp, Tide.Deep, "Back 10 seconds", touch(actions.rewind)) { Words("-10", Type.Lead) }
-                RoundControl(108.dp, Tide.Buoy, if (state.playing) "Pause" else "Play", touch(actions.toggle)) {
-                    if (state.buffering) {
-                        Words("Loading", Type.Button, color = Tide.OnBuoy)
-                    } else {
-                        Icon(if (state.playing) Icons.Pause else Icons.Play, null, Modifier.size(52.dp), tint = Tide.OnBuoy)
-                    }
-                }
-                RoundControl(76.dp, Tide.Deep, "Forward 30 seconds", touch(actions.forward)) { Words("+30", Type.Lead) }
-            }
-            Bottom(state, positionMs, actions, ::touch, Modifier.align(Alignment.BottomCenter))
-        }
-    }
-}
-
-@Composable
-private fun Bottom(state: PlayerState, positionMs: Long, actions: PlayerActions, touch: (() -> Unit) -> () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().background(Tide.Deep).padding(28.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        var dragging by remember { mutableStateOf(false) }
-        var target by remember { mutableFloatStateOf(0f) }
-        val duration = state.durationMs.coerceAtLeast(1)
-        val shown = if (dragging) target.toLong() else positionMs.coerceIn(0, duration)
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(Format.clock(shown), Type.Strong)
-            FlatSlider(
-                value = shown.toFloat(),
-                range = 0f..duration.toFloat(),
-                description = "Position",
-                onChange = {
-                    dragging = true
-                    target = it
-                    actions.touched()
-                },
-                modifier = Modifier.weight(1f),
-                onDone = {
-                    actions.seek(target.toLong())
-                    dragging = false
-                },
-            )
-            Words("-${Format.clock(duration - shown)}", Type.Strong)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.audio.size > 1) OptionPicker("Audio", state.audio, actions.choosing)
-            if (state.subtitles.isNotEmpty()) OptionPicker("Subtitles", state.subtitles, actions.choosing)
-            if (state.qualities.isNotEmpty()) OptionPicker("Quality", state.qualities, actions.choosing)
-            val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-            ActionButton(
-                "Speed: ${state.speed.toString().removeSuffix(".0")}x",
-                touch { actions.speed(speeds[(speeds.indexOf(state.speed) + 1) % speeds.size]) },
-            )
-            Spacer(Modifier.weight(1f))
-            ActionButton("Lock screen", actions.lock, emphasis = Emphasis.Outline)
-        }
-    }
-}
-
-@Composable
-private fun OptionPicker(kind: String, options: List<PlayerOption>, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Picker(
-        options,
-        options.firstOrNull { it.selected } ?: options.first(),
-        { it.label },
-        { it.choose() },
-        modifier.width(220.dp),
-        spoken = kind,
-        onOpen = onOpen,
-    )
-}
-
-@Composable
-private fun RoundControl(size: Dp, color: Color, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        Modifier.size(size).clip(CircleShape).background(color).clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-            .semanticsLabel(description),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
 
 @Composable
 private fun FullScreen() {

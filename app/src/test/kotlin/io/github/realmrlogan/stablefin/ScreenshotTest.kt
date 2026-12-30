@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.realmrlogan.stablefin.data.Chapter
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
@@ -165,13 +166,25 @@ abstract class Screens(private val shape: String) {
 
     @Test fun settings() = shoot("Settings", Tab.Settings) { SettingsContent(Settings(), facts, null, {}, {}, {}) }
 
-    @Test fun player() = shoot("Player") {
+    private val chapters = listOf("The city above" to 0L, "The machine halls" to 860L, "The catacombs" to 1985L, "The inventor" to 3160L, "The flood" to 7125L)
+        .map { (name, seconds) -> Chapter(seconds * 1_000, name) }
+
+    private fun player(name: String, overlay: PlayerOverlay) = shoot(name) {
+        val options = listOf("Automatic", "1080p, 8.0 Mbps", "720p, 2.5 Mbps", "480p, 0.9 Mbps").map { PlayerOption(it, it == "Automatic") {} }
+        val details = PlayerDetails("Streaming slowed down, so Automatic went from 720p to 480p.", listOf("Playing" to "480p, H.264, 1.2 Mbps", "Loaded ahead" to "48 seconds"))
         PlayerControls(
-            PlayerState("Metropolis", "Playing from microSD, 720p", playing = true, buffering = false, durationMs = 9_180_000),
-            6_312_000,
-            PlayerActions(),
+            PlayerState("Metropolis", local = false, playing = true, buffering = false, durationMs = 9_180_000, chapters = chapters, qualities = options),
+            Progress(6_312_000, 6_360_000), overlay, false, { details }, PlayerActions(),
         )
     }
+
+    @Test fun player() = player("Player", PlayerOverlay())
+
+    @Test fun playerDrag() = player("PlayerDrag", PlayerOverlay().apply { target = 7_690_000 })
+
+    @Test fun playerDetails() = player("PlayerDetails", PlayerOverlay().apply { panel = PlayerPanel.Details })
+
+    @Test fun playerQuality() = player("PlayerQuality", PlayerOverlay().apply { panel = PlayerPanel.Quality })
 }
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

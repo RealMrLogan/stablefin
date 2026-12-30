@@ -1,8 +1,12 @@
-package io.github.realmrlogan.stablefin.download
+package io.github.realmrlogan.stablefin.stream
 
 import io.github.realmrlogan.stablefin.core.Quality
 import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.data.ItemEntity
+import io.github.realmrlogan.stablefin.download.COMPACT_CODECS
+import io.github.realmrlogan.stablefin.download.Decoders
+import io.github.realmrlogan.stablefin.download.limits
+import io.github.realmrlogan.stablefin.download.unplayablePart
 import io.github.realmrlogan.stablefin.text.Format
 
 /** One choice for streaming. The original file has neither [bitrate] nor [spec], and needs no work from the server. */
@@ -27,3 +31,9 @@ fun ItemEntity.streamQualities(decoders: Decoders, audioLanguage: String?): List
 /** The choice for a [bitrate] picked earlier, perhaps for another video. Never one that needs a faster connection. */
 fun List<StreamQuality>.closestTo(bitrate: Int?): StreamQuality =
     if (bitrate == null) first() else filter { it.bitrate != null }.let { all -> all.firstOrNull { it.bitrate!! <= bitrate } ?: all.last() }
+
+/** The steps for automatic quality. Above 8 Mbps a picture hardly gets better, but conversion gets slower. */
+fun List<StreamQuality>.forAutomatic(): List<StreamQuality> =
+    filter { it.bitrate != null }.let { all -> all.filter { it.bitrate in AUTO_BITRATES }.ifEmpty { all.takeLast(1) } }
+
+private val AUTO_BITRATES = setOf(8_000_000, 4_000_000, 2_500_000, 1_500_000, 900_000, 500_000)

@@ -27,12 +27,13 @@ and settings stay. You can turn this off under Settings, About.
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
   server later. If another device watched the video more recently, that progress wins.
 - Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
-- Streams too, with a quality you can change while the video plays. The original file streams without conversion if the
-  device plays it.
+- Streams too. The original file plays whenever the device and the connection can handle it. Otherwise the app picks the
+  quality, lowers it before playback stops, and raises it again when there is room. You can also choose one yourself.
+- Goes on by itself after a lost connection, at the same place.
 - Favorites, played marks and "Restart" work without a connection as well, and reach the server later.
-- Two players on ExoPlayer: the integrated one (the default) with swipe, tap and hold gestures, zoom and a screen lock, and
-  Stablefin's own with larger buttons.
-  Switch in Settings.
+- One player for tablets and phones, on ExoPlayer: chapters in the progress bar, preview pictures while you look for a
+  place (if your library makes trickplay images, which are saved with downloads), playback details, zoom, a screen lock,
+  and swipe, tap and hold gestures.
 
 It needs a recent stock Jellyfin server (tested with 12.4) and no plugins. The account needs permission to
 download and to convert video.
@@ -83,7 +84,8 @@ You need JDK 21 and the Android SDK with platform 37.1.
 `LiveServerTest` runs against a real server when `STABLEFIN_TEST_SERVER`, `STABLEFIN_TEST_USER` and
 `STABLEFIN_TEST_PASSWORD` are set, and is skipped otherwise. Use a test server: it changes watch progress.
 
-Every push to `main` that passes the tests becomes a release. The number of commits is the last part of its version.
+Every push to `main` becomes a release if it passes the tests and a check on an emulator: the new version is installed over
+the current one, has to keep the sign-in, and has to open its main pages. The number of commits is the last part of its version.
 The workflow signs it with the repository secrets `SIGNING_KEYSTORE_BASE64` and `SIGNING_KEYSTORE_PROPERTIES`.
 
 For a signed release build on your own computer, create `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and
@@ -93,6 +95,8 @@ For a signed release build on your own computer, create `keystore.properties` wi
 - `app`: the Android app. Room database, WorkManager queue, Compose screens, Media3 playback.
   - `data`: the library copy, settings and the connection. Works from the database, so it needs no server.
   - `download`: the queue, the worker, storage, and what the device can play.
+  - `stream`: opens streams, and chooses the quality of each piece.
+  - `update`: finds and installs new versions.
   - `ui`: one file for each page and one for its model. Models get only the parts they use, never the database.
   - `Graph.kt` creates these parts and hands them out.
 

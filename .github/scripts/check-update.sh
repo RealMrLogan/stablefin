@@ -50,10 +50,8 @@ tap() {
 
 type_into() {
   tap "field:$1"
-  # The keyboard drops what comes before it is open.
-  sleep 5
+  sleep 1
   adb shell input text "$2"
-  adb shell input keyevent KEYCODE_ESCAPE
 }
 
 open_app() {

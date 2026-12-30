@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
 import io.github.realmrlogan.stablefin.core.Resolution
-import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.limits
@@ -171,12 +170,7 @@ private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Set
 
 @Composable
 private fun Playback(rules: Settings, onChange: ((Settings) -> Settings) -> Unit) {
-    Setting("Video player", "The Stablefin player has larger controls") {
-        Picker(PlayerKind.entries, rules.player, { it.label }, { player -> onChange { it.copy(player = player) } }, spoken = "Video player")
-    }
-    if (rules.player == PlayerKind.Integrated) {
-        Toggle("Player gestures", rules.gestures, "Swipe to seek or to change volume and brightness. Double-tap to skip. Hold for 2x speed.") { on -> onChange { it.copy(gestures = on) } }
-    }
+    Toggle("Player gestures", rules.gestures, "Swipe to seek or to change volume and brightness. Double-tap to skip. Hold for 2x speed.") { on -> onChange { it.copy(gestures = on) } }
 }
 
 @Composable

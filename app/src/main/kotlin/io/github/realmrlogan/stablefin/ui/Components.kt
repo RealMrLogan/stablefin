@@ -348,6 +348,42 @@ fun StorageBar(mine: Float, others: Float, modifier: Modifier = Modifier) {
 
 fun Modifier.semanticsLabel(label: String): Modifier = semantics { contentDescription = label }
 
+/** Touch and accessibility for a horizontal slider, whose thumb stays [THUMB] away from both ends. */
+@Composable
+fun Modifier.sliderInput(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    description: String,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit,
+): Modifier {
+    val change by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    val span = (range.endInclusive - range.start).coerceAtLeast(Float.MIN_VALUE)
+    return semantics {
+        contentDescription = description
+        progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(range), range)
+        setProgress { target ->
+            change(target.coerceIn(range))
+            done()
+            true
+        }
+    }.pointerInput(range) {
+        val radius = THUMB.toPx()
+        fun at(x: Float) = range.start + span * ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            change(at(down.position.x))
+            down.consume()
+            horizontalDrag(down.id) {
+                change(at(it.position.x))
+                it.consume()
+            }
+            done()
+        }
+    }
+}
+
 /** A flat slider. Tap or drag anywhere on it; screen readers can step it. */
 @Composable
 fun FlatSlider(
@@ -358,38 +394,9 @@ fun FlatSlider(
     modifier: Modifier = Modifier,
     onDone: () -> Unit = {},
 ) {
-    val change by rememberUpdatedState(onChange)
-    val done by rememberUpdatedState(onDone)
     val span = (range.endInclusive - range.start).coerceAtLeast(Float.MIN_VALUE)
     val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .semantics {
-                contentDescription = description
-                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(range), range)
-                setProgress { target ->
-                    change(target.coerceIn(range))
-                    done()
-                    true
-                }
-            }
-            .pointerInput(range) {
-                val radius = THUMB.toPx()
-                fun at(x: Float) = range.start + span * ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    change(at(down.position.x))
-                    down.consume()
-                    horizontalDrag(down.id) {
-                        change(at(it.position.x))
-                        it.consume()
-                    }
-                    done()
-                }
-            },
-    ) {
+    Canvas(modifier.fillMaxWidth().height(48.dp).sliderInput(value, range, description, onChange, onDone)) {
         val radius = THUMB.toPx()
         val line = 8.dp.toPx()
         val round = CornerRadius(line / 2)
@@ -401,4 +408,4 @@ fun FlatSlider(
     }
 }
 
-private val THUMB = 14.dp
+val THUMB = 14.dp

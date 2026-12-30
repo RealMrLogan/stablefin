@@ -20,6 +20,7 @@ object Tide {
     val Hull = Color(0xFF162427)
     val Deck = Color(0xFF203438)
     val Rope = Color(0xFF38525A)
+    val Loaded = Color(0xFF7C9499)
     val Foam = Color(0xFFEDF3F1)
     val Mist = Color(0xFFA3B8B8)
     val Buoy = Color(0xFFFFC93C)

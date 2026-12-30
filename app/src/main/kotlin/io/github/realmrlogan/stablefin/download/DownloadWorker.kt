@@ -31,6 +31,7 @@ import io.github.realmrlogan.stablefin.core.TranscodeSpec
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
 import io.github.realmrlogan.stablefin.data.DownloadState
+import io.github.realmrlogan.stablefin.data.PreviewPictures
 import io.github.realmrlogan.stablefin.text.Format
 import java.io.File
 import java.io.IOException
@@ -108,6 +109,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val folder = File(row.folder)
         // Conversion speed is only meaningful in memory, but the queue screen reads it from the row.
         var lastWrite = 0L
+        // Chapters and preview pictures may have come after the video.
+        graph.connection.attempt { graph.library.refreshItem(row.itemId) }
         val item = graph.library.get(row.itemId)
         val name = item?.name.orEmpty()
         val is4K = Format.resolution(item?.sourceWidth, item?.sourceHeight) == "4K"
@@ -118,6 +121,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             dao.progress(row.itemId, p.bytes, p.fraction, p.speed, p.remainingMs, item?.let { slowReason(it, p) })
             notify(name, p.fraction)
         }
+        // Previews are an extra, so the download does not wait for a server that fails to send them.
+        if (item != null) graph.connection.attempt { PreviewPictures.save(client, item, folder) }
         val made = media.made
         // The label so far says what was asked for. From here on it says what arrived.
         val label = made?.let { video -> Format.resolution(video.width, video.height) }

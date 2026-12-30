@@ -5,13 +5,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import io.github.realmrlogan.stablefin.ui.PlayerActions
+import io.github.realmrlogan.stablefin.ui.Progress
+import io.github.realmrlogan.stablefin.ui.PlayerOverlay
+import io.github.realmrlogan.stablefin.ui.PlayerDetails
+import io.github.realmrlogan.stablefin.ui.Overlay
 import io.github.realmrlogan.stablefin.ui.PlayerState
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
-import io.github.realmrlogan.stablefin.ui.TouchLayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -27,18 +29,20 @@ class PlayerControlsTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private val overlay = PlayerOverlay()
 
     private fun show(playing: Boolean) {
         compose.mainClock.autoAdvance = false
-        val state = PlayerState(title = "Movie", source = "Playing from tablet storage", playing = playing, buffering = false, durationMs = 600_000)
+        val state = PlayerState(title = "Movie", playing = playing, buffering = false, durationMs = 600_000)
         val actions = PlayerActions(
             back = { calls += "back" },
             toggle = { calls += "toggle" },
             rewind = { calls += "rewind" },
             forward = { calls += "forward" },
             speed = { calls += "speed $it" },
+            seek = { calls += "seek" },
         )
-        compose.setContent { StablefinTheme { TouchLayer(state, { 60_000 }, actions) } }
+        compose.setContent { StablefinTheme { Overlay(state, overlay, false, { Progress(60_000, 90_000) }, { PlayerDetails("Playing", emptyList()) }, actions) } }
         settle()
     }
 
@@ -48,7 +52,9 @@ class PlayerControlsTest {
     fun `buttons reach the player`() {
         show(playing = false)
         listOf("Back", "Play", "Back 10 seconds", "Forward 30 seconds").forEach { compose.onNodeWithContentDescription(it).performClick() }
-        compose.onNodeWithText("Speed: 1x").performClick()
+        compose.onNodeWithContentDescription("Speed").performClick()
+        settle()
+        compose.onNodeWithText("1.25x").performClick()
         assertEquals(listOf("back", "toggle", "rewind", "forward", "speed 1.25"), calls)
         compose.onNodeWithText("1:00").assertIsDisplayed()
     }
@@ -65,14 +71,15 @@ class PlayerControlsTest {
         show(playing = true)
         settle(5_000)
         compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
-        tapScreen()
+        overlay.tap()
+        settle()
         compose.onNodeWithContentDescription("Pause").assertIsDisplayed()
     }
 
     @Test
     fun `a locked screen only offers to unlock`() {
         show(playing = true)
-        compose.onNodeWithText("Lock screen").performClick()
+        compose.onNodeWithContentDescription("Lock").performClick()
         settle()
         compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
         settle(5_000)
@@ -88,11 +95,30 @@ class PlayerControlsTest {
         assertEquals(emptyList<String>(), calls)
     }
 
-    private fun tapScreen() {
-        compose.onRoot().performTouchInput {
-            down(center.copy(y = height * 0.75f))
-            up()
+    @Test
+    fun `a panel keeps the controls open, and a tap closes only the panel`() {
+        show(playing = true)
+        compose.onNodeWithContentDescription("Playback details").performClick()
+        settle(10_000)
+        compose.onNodeWithText("Playing").assertIsDisplayed()
+        overlay.tap()
+        settle()
+        compose.onNodeWithText("Playing").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pause").assertIsDisplayed()
+    }
+
+    @Test
+    fun `dragging moves both times, and only a release moves the video`() {
+        show(playing = true)
+        val bar = compose.onNodeWithContentDescription("Position")
+        bar.performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(1f, 0f))
         }
         settle()
+        compose.onNodeWithText("-5:00", substring = true).assertExists()
+        assertEquals(emptyList<String>(), calls)
+        bar.performTouchInput { up() }
+        assertEquals(1, calls.size)
     }
 }

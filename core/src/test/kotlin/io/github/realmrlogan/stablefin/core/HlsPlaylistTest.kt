@@ -35,4 +35,13 @@ class HlsPlaylistTest {
         val text = HlsPlaylist.local(listOf(10.0, 3.25), PieceFolder::segmentName)
         assertEquals(listOf(10.0, 3.25), HlsPlaylist.segments(text, base).map { it.seconds })
     }
+
+    @Test
+    fun `a master playlist offers each bitrate`() {
+        val url = "http://server/main.m3u8?VideoBitrate=1".toHttpUrl()
+        val text = HlsPlaylist.master(listOf(MasterVariant(url, 4_000_000, Resolution.P1080), MasterVariant(url, 900_000, Resolution.P480)))
+        assertEquals(1080, HlsPlaylist.firstVariant(text, url)?.height)
+        assertEquals(VideoCodec.H264, HlsPlaylist.firstVariant(text, url)?.codec)
+        assertEquals(2, text.lines().count { it.startsWith("http") })
+    }
 }

@@ -1,0 +1,4 @@
+# Android compiles this code when the app is installed, and not only after it has been used for a while. The libraries
+# bring profiles of their own.
+HSPLio/github/realmrlogan/stablefin/**->**(**)**
+Lio/github/realmrlogan/stablefin/**;

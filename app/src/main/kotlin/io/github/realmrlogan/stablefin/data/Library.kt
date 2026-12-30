@@ -1,6 +1,8 @@
 package io.github.realmrlogan.stablefin.data
 
 import io.github.realmrlogan.stablefin.core.ItemDto
+import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
+import io.github.realmrlogan.stablefin.core.TrickplayDto
 import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.UserDataUpdate
 import java.time.Instant
@@ -181,6 +183,8 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
                 codec = stream.codec,
             )
         } ?: old?.tracks.orEmpty(),
+        chapters = chapters?.map { Chapter(it.startPositionTicks / TICKS_PER_MS, it.name) } ?: old?.chapters.orEmpty(),
+        trickplay = if (trickplay == null) old?.trickplay else trickplay.orEmpty().values.firstOrNull()?.values?.map { it.toTrickplay() }?.firstOrNull { it.count > 0 },
         positionTicks = if (keepLocal) old.positionTicks else userData?.playbackPositionTicks ?: 0,
         played = if (keepLocal) old.played else userData?.played ?: false,
         lastPlayedAt = if (keepLocal) old.lastPlayedAt else parseTime(userData?.lastPlayedDate),
@@ -189,6 +193,8 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
         favoriteDirty = old?.favoriteDirty ?: false,
     )
 }
+
+private fun TrickplayDto.toTrickplay() = Trickplay(width, height, tileWidth, tileHeight, thumbnailCount, interval)
 
 internal fun parseTime(text: String?): Long =
     text?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: 0L

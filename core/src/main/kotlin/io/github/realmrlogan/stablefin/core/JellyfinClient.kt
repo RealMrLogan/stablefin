@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -52,6 +53,7 @@ class JellyfinClient(
     private val userId: String? = null,
 ) {
     private val patientHttp by lazy { http.newBuilder().readTimeout(10, TimeUnit.MINUTES).build() }
+    private val hastyHttp by lazy { http.newBuilder().callTimeout(4, TimeUnit.SECONDS).build() }
 
     val baseUrl: HttpUrl = requireNotNull(normalizeServerUrl(serverUrl)) { "Not a server address: $serverUrl" }
 
@@ -100,7 +102,7 @@ class JellyfinClient(
             "Items",
             "userId" to userId,
             "ids" to id,
-            "fields" to "SortName,Genres,DateCreated,Overview,MediaSources",
+            "fields" to "SortName,Genres,DateCreated,Overview,MediaSources,Chapters,Trickplay",
             "enableImageTypes" to "Primary",
         ),
     ).items.firstOrNull()
@@ -109,7 +111,7 @@ class JellyfinClient(
         url(
             "Shows/$seriesId/Episodes",
             "userId" to userId,
-            "fields" to "SortName,DateCreated,Overview,MediaSources",
+            "fields" to "SortName,DateCreated,Overview,MediaSources,Chapters,Trickplay",
             "enableImageTypes" to "Primary",
             "isMissing" to "false",
         ),
@@ -173,8 +175,27 @@ class JellyfinClient(
     /** The untouched file for playing, which the server sends from any position. */
     fun originalStreamUrl(itemId: String): HttpUrl = url("Videos/$itemId/stream", "static" to "true")
 
+    /** One sheet of preview pictures. */
+    fun trickplayUrl(itemId: String, width: Int, sheet: Int): HttpUrl = url("Videos/$itemId/Trickplay/$width/$sheet.jpg")
+
     fun subtitleUrl(itemId: String, mediaSourceId: String, index: Int): HttpUrl =
         url("Videos/$itemId/$mediaSourceId/Subtitles/$index/0/Stream.vtt")
+
+    /** How fast the server sends data right now, in bits per second. Stops after [forMs], however little arrived. */
+    suspend fun measureBitrate(forMs: Long = 2_000): Long = execute(request(url("Playback/BitrateTest", "size" to "$TEST_BYTES")).build(), hastyHttp) { response ->
+        val input = response.body.byteStream()
+        val buffer = ByteArray(32 * 1024)
+        val start = System.nanoTime()
+        var bytes = 0L
+        var elapsed = 0L
+        while (elapsed < forMs * 1_000_000) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            bytes += read
+            elapsed = System.nanoTime() - start
+        }
+        bytes * 8_000_000_000 / elapsed.coerceAtLeast(1_000_000)
+    }
 
     suspend fun text(url: HttpUrl): String = execute(request(url).build()) { it.body.string() }
 
@@ -217,8 +238,12 @@ class JellyfinClient(
     private suspend fun executeUnit(request: Request) = execute(request) { }
 
     @OptIn(ExperimentalSerializationApi::class)
-    private inline fun <reified T> decode(response: Response): T =
+    private inline fun <reified T> decode(response: Response): T = try {
         response.body.byteStream().use { JellyfinJson.decodeFromStream<T>(it) }
+    } catch (e: SerializationException) {
+        // The sign-in page of a public Wi-Fi network, for example, answers every request.
+        throw IOException("Not an answer from Jellyfin", e)
+    }
 
     private fun json(body: String): RequestBody = body.toRequestBody(JSON_TYPE)
 
@@ -301,6 +326,7 @@ class JellyfinClient(
         }
 
         private const val SEGMENT_SECONDS = 10
+        private const val TEST_BYTES = 4_000_000
 
         private fun condition(kind: String, property: String, value: String): JsonObject = JsonObject(
             mapOf(
