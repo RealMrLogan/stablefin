@@ -230,6 +230,21 @@ class DownloaderTest {
     }
 
     @Test
+    fun `a storage that takes no files is not mistaken for the server`() {
+        for (wanted in listOf(request, DownloadRequest.Original("item", "mkv"))) {
+            assertThrows(StorageException::class.java) {
+                runBlocking { downloader().download(wanted, File(temp.newFile(), "folder")) }
+            }
+            // A folder where the file should go cannot be written to.
+            val folder = temp.newFolder()
+            listOf("00000.ts.part", "original.mkv.part").forEach { File(folder, "$it/inside").mkdirs() }
+            fake.requests.clear()
+            assertThrows(StorageException::class.java) { runBlocking { downloader().download(wanted, folder) } }
+            assertEquals("asked for once", 1, fake.requests.count { it.url.encodedPath.endsWith("0.ts") || it.url.encodedPath.endsWith("/Download") })
+        }
+    }
+
+    @Test
     fun `does not retry when the account is refused`() {
         fake.deny = true
         val error = assertThrows(HttpException::class.java) {

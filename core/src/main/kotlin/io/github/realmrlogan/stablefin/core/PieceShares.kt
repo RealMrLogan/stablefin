@@ -1,7 +1,5 @@
 package io.github.realmrlogan.stablefin.core
 
-
-
 /** Splits the missing pieces of a video between workers, in runs that follow each other. */
 internal class PieceShares(missing: List<Int>) {
     private val runs = mutableListOf(ArrayDeque(missing))
