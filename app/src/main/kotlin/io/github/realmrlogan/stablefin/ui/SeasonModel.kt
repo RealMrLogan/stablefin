@@ -1,6 +1,5 @@
 package io.github.realmrlogan.stablefin.ui
 
-import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.core.Resolution
@@ -12,7 +11,6 @@ import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.SettingsStore
 import io.github.realmrlogan.stablefin.download.Decoders
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.Limits
@@ -65,19 +63,23 @@ data class SeasonState(
     val keepFreeBytes: Long,
     val online: Boolean,
 ) {
-    fun choice(item: ItemEntity): DownloadChoice {
+    // Worked out once for each state, away from the main thread, because the page reads these for every episode.
+    private val choices: Map<String, DownloadChoice> = episodes.associate { it.id to choose(it) }
+
+    fun choice(item: ItemEntity): DownloadChoice = choices.getValue(item.id)
+
+    private fun choose(item: ItemEntity): DownloadChoice {
         val bytes = (megabytesPerHour * 1e6 * item.runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
         return item.choose(bytes, keep, item.defaultAudio(audio), item.subtitleIn(subtitle), volume.isCard, decoders)
     }
 
-    val chosen: List<ItemEntity> get() = episodes.filter { it.id in picked && it.runtimeTicks > 0 }
-    val missing: List<ItemEntity> get() = episodes.filter { it.id !in marks }
-    val totalBytes: Long get() = chosen.sumOf { choice(it).expectedBytes(it) }
-    val typical: ItemEntity? get() = (chosen.ifEmpty { missing }.ifEmpty { episodes }).firstOrNull { it.runtimeTicks > 0 }
-    val fits: Boolean get() = volume.freeBytes - totalBytes >= keepFreeBytes
-    val audioLanguages: List<String?> get() = listOf<String?>(null) + episodes.flatMap { e -> e.audioTracks.mapNotNull { it.language } }.distinct()
-    val subtitleLanguages: List<String?>
-        get() = listOf<String?>(null) + episodes.flatMap { e -> e.subtitleTracks.mapNotNull { it.language } }.distinct()
+    val chosen: List<ItemEntity> = episodes.filter { it.id in picked && it.runtimeTicks > 0 }
+    val missing: List<ItemEntity> = episodes.filter { it.id !in marks }
+    val totalBytes: Long = chosen.sumOf { choice(it).expectedBytes(it) }
+    val typical: ItemEntity? = (chosen.ifEmpty { missing }.ifEmpty { episodes }).firstOrNull { it.runtimeTicks > 0 }
+    val fits: Boolean = volume.freeBytes - totalBytes >= keepFreeBytes
+    val audioLanguages: List<String?> = listOf<String?>(null) + episodes.flatMap { e -> e.audioTracks.mapNotNull { it.language } }.distinct()
+    val subtitleLanguages: List<String?> = listOf<String?>(null) + episodes.flatMap { e -> e.subtitleTracks.mapNotNull { it.language } }.distinct()
 }
 
 class SeasonModel(
@@ -87,6 +89,7 @@ class SeasonModel(
     connection: Connection,
     settings: SettingsStore,
     volumes: Volumes,
+    decoders: Decoders,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val edits = MutableStateFlow(
@@ -102,7 +105,7 @@ class SeasonModel(
     ) { show, episodes, marks, edits, online ->
         show?.let {
             val rules = settings.settings.value
-            seasonState(it, episodes, marks, edits, rules, volumes.pick(rules.saveToCard), online, DeviceDecoders)
+            seasonState(it, episodes, marks, edits, rules, volumes.pick(rules.saveToCard), online, decoders)
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

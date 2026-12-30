@@ -25,6 +25,7 @@ import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.PosterImage
 import io.github.realmrlogan.stablefin.data.SettingsStore
 import io.github.realmrlogan.stablefin.data.StablefinDatabase
+import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.Volumes
@@ -33,6 +34,7 @@ import io.github.realmrlogan.stablefin.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -67,6 +69,7 @@ class Graph(private val app: Application) {
 
     val library by lazy { Library(db.items(), { client.value }) }
     val volumes = Volumes(app)
+    val decoders: Decoders = DeviceDecoders
 
     val downloads by lazy {
         Downloads(db.downloads(), library, volumes, settings, { WorkManager.getInstance(app) }) { items ->
@@ -97,15 +100,21 @@ class Graph(private val app: Application) {
         app.getSystemService<ConnectivityManager>()?.let { connection.watch(it, ::refresh) }
         scope.launch(Dispatchers.IO) { crashes.load() }
         scope.launch { if (client.value != null) downloads.start() }
+        scope.launch { for (request in refreshes) catchUp() }
         // The first question to the system about its decoders is slow, so ask before a page needs the answer.
         scope.launch { DeviceDecoders.limits() }
     }
 
+    /** Several networks can appear at once, and every visit to the library asks too. One more sync covers them all. */
+    private val refreshes = Channel<Unit>(Channel.CONFLATED)
+
     fun refresh() {
-        scope.launch {
-            // A waiting download need not sit out its retry delay once the server answers.
-            if (connection.attempt { library.sync() } && client.value != null) downloads.start()
-        }
+        refreshes.trySend(Unit)
+    }
+
+    private suspend fun catchUp() {
+        // A waiting download need not sit out its retry delay once the server answers.
+        if (connection.attempt { library.sync() } && client.value != null) downloads.start()
     }
 
     fun signOut() {

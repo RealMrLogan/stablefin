@@ -7,7 +7,7 @@ import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.SettingsStore
-import io.github.realmrlogan.stablefin.download.DeviceDecoders
+import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.usualChoice
@@ -28,6 +28,7 @@ class DetailModel(
     private val downloads: Downloads,
     private val connection: Connection,
     settings: SettingsStore,
+    decoders: Decoders,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     val state: StateFlow<DetailState?> = combine(
@@ -35,7 +36,7 @@ class DetailModel(
         downloads.observe(id),
         settings.settings,
         connection.online,
-    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it, DeviceDecoders), online) } }
+    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it, decoders), online) } }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

@@ -86,7 +86,7 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             onLibrary = { navigator.follow(Tab.Library) },
         )
         Destination.Storage -> StorageScreen(viewModel { StorageModel(downloads, volumes, scope) }, navigator::back)
-        Destination.Library -> LibraryScreen(viewModel { LibraryModel(library, downloads, connection, settings, scope, graph::refresh) }, open)
+        Destination.Library -> LibraryScreen(viewModel { LibraryModel(library, downloads, connection, settings, decoders, scope, graph::refresh) }, open)
         is Destination.Settings -> SettingsScreen(viewModel { SettingsModel(settings, downloads, volumes, hasMobileData, scope, updates, graph::signOut) }, page.section) { section ->
             when {
                 section == null -> navigator.back()
@@ -95,12 +95,12 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             }
         }
         is Destination.Movie -> DetailScreen(
-            viewModel { DetailModel(page.id, library, downloads, connection, settings, scope) },
+            viewModel { DetailModel(page.id, library, downloads, connection, settings, decoders, scope) },
             navigator::back,
             { navigator.open(Destination.Choose(page.id)) },
         ) { play(page.id) }
-        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, scope) }, navigator::back, play)
-        is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(page.id, library, downloads, connection, settings, volumes, scope) }, navigator::back)
+        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, play)
+        is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back)
         is Destination.Play -> PlayerScreen(
             viewModel { PlayerModel(page.id, context, http, library, downloads, connection, settings, scope) },
             navigator::back,

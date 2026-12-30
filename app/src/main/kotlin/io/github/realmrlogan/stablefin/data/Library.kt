@@ -1,5 +1,7 @@
 package io.github.realmrlogan.stablefin.data
 
+import android.util.Log
+import io.github.realmrlogan.stablefin.core.HttpException
 import io.github.realmrlogan.stablefin.core.ItemDto
 import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
 import io.github.realmrlogan.stablefin.core.TrickplayDto
@@ -7,6 +9,7 @@ import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.UserDataUpdate
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,9 @@ class Library(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
+
+    /** Counts the changes sent to the server. */
+    private val sent = AtomicInteger()
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing
 
@@ -40,9 +46,10 @@ class Library(
     suspend fun search(text: String): List<Poster> = items.search(escapeLike(text.trim()))
 
     /** Adds the videos the library does not have yet. */
-    suspend fun keep(videos: List<ItemEntity>) = items.upsert(videos.filter { items.get(it.id) == null })
+    suspend fun keep(videos: List<ItemEntity>) = items.merge(videos.map { it.id }) { known -> videos.filter { it.id !in known } }
 
-    suspend fun clear() = items.clear()
+    /** Waits for a running sync, which would bring the library back. */
+    suspend fun clear() = mutex.withLock { items.clear() }
 
     /** Sends the changes made here first, so the server's older copy cannot overwrite it. */
     suspend fun sync(): Unit = mutex.withLock {
@@ -59,15 +66,23 @@ class Library(
 
     suspend fun refreshItem(id: String) {
         val client = client() ?: return
-        val dto = client.item(id) ?: return
-        save(listOf(dto))
+        save(listOf(upToDate { client.item(id) } ?: return))
     }
 
     suspend fun refreshEpisodes(seriesId: String) {
         val client = client() ?: return
-        val episodes = client.episodes(seriesId)
+        val episodes = upToDate { client.episodes(seriesId) }
         save(episodes)
         removeMissing(items.episodeIds(seriesId), episodes.mapTo(HashSet()) { it.id })
+    }
+
+    /** An answer from before a change was sent would bring back the old state, so this asks again. */
+    private suspend fun <T> upToDate(ask: suspend () -> T): T {
+        while (true) {
+            val before = sent.get()
+            val answer = ask()
+            if (sent.get() == before) return answer
+        }
     }
 
     suspend fun recordProgress(id: String, positionTicks: Long, runtimeTicks: Long) {
@@ -86,53 +101,65 @@ class Library(
 
     private suspend fun sendChanges(client: JellyfinClient) {
         for (item in items.dirty()) {
-            val remote = client.item(item.id)
-            if (item.favoriteDirty) {
-                if (remote != null) client.setFavorite(item.id, item.favorite)
-                items.markFavoriteSynced(item.id, item.favorite)
+            try {
+                sendChanges(client, item)
+            } catch (e: HttpException) {
+                if (e.leavesOffline) throw e
+                // One video the server refuses must not hold up the others. Its change stays for the next time.
+                Log.w("Library", "Changes of ${item.id} refused", e)
             }
-            val changedAt = item.dirtyAt ?: continue
-            // Someone watched it further on another device after this one went offline: keep the newer state.
-            if (remote != null && parseTime(remote.userData?.lastPlayedDate) <= changedAt) {
-                client.updateUserData(
-                    item.id,
-                    UserDataUpdate(item.positionTicks, item.played, Instant.ofEpochMilli(changedAt).toString()),
-                )
-            }
-            items.markSynced(item.id, changedAt)
         }
+    }
+
+    private suspend fun sendChanges(client: JellyfinClient, item: ItemEntity) {
+        val remote = client.item(item.id)
+        if (item.favoriteDirty) {
+            if (remote != null) client.setFavorite(item.id, item.favorite)
+            sent.incrementAndGet()
+            items.markFavoriteSynced(item.id, item.favorite)
+        }
+        val changedAt = item.dirtyAt ?: return
+        // Someone watched it further on another device after this one went offline: keep the newer state.
+        if (remote != null && parseTime(remote.userData?.lastPlayedDate) <= changedAt) {
+            client.updateUserData(
+                item.id,
+                UserDataUpdate(item.positionTicks, item.played, Instant.ofEpochMilli(changedAt).toString()),
+            )
+        }
+        sent.incrementAndGet()
+        items.markSynced(item.id, changedAt)
     }
 
     private suspend fun syncType(client: JellyfinClient, type: ItemType) {
         val seen = HashSet<String>()
         var start = 0
+        var total: Int
         while (true) {
             val page = client.items(listOf(type.name), start, PAGE)
             save(page.items)
             page.items.mapTo(seen) { it.id }
             start += page.items.size
-            if (page.items.isEmpty() || start >= page.totalRecordCount) break
+            total = page.totalRecordCount
+            if (page.items.isEmpty() || start >= total) break
         }
-        removeMissing(items.ids(type), seen)
+        // The list can shift while it is read page by page. What it left out is not necessarily gone.
+        if (seen.size >= total) removeMissing(items.ids(type), seen)
     }
 
     private suspend fun removeMissing(known: List<String>, seen: Set<String>) {
         known.filterNot(seen::contains).chunked(SQL_CHUNK).forEach { items.deleteUnlessDownloaded(it) }
     }
 
-    private suspend fun save(found: List<ItemDto>) {
-        val known = found.map { it.id }.chunked(SQL_CHUNK).flatMap { items.getAll(it) }.associateBy { it.id }
-        val changed = found.mapNotNull { dto ->
+    /** Writing only what changed keeps open screens from redrawing for nothing. */
+    private suspend fun save(found: List<ItemDto>) = items.merge(found.map { it.id }) { known ->
+        found.mapNotNull { dto ->
             val old = known[dto.id]
             dto.toEntity(old)?.takeIf { it != old }
         }
-        // Writing only what changed keeps open screens from redrawing for nothing.
-        if (changed.isNotEmpty()) items.upsert(changed)
     }
 
     private companion object {
         const val PAGE = 300
-        const val SQL_CHUNK = 500
         const val WATCHED_FRACTION = 0.92
     }
 }

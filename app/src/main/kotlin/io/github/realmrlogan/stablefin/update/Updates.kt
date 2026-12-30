@@ -8,7 +8,6 @@ import androidx.core.content.pm.PackageInfoCompat
 import io.github.realmrlogan.stablefin.BuildConfig
 import io.github.realmrlogan.stablefin.core.Releases
 import io.github.realmrlogan.stablefin.data.SettingsStore
-import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -1,6 +1,5 @@
 package io.github.realmrlogan.stablefin.ui
 
-import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.realmrlogan.stablefin.crash.CrashReports

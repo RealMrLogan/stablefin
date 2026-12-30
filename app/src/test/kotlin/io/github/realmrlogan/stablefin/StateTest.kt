@@ -67,6 +67,15 @@ class StateTest {
     }
 
     @Test
+    fun `a file smaller than any conversion is kept as it is`() {
+        val tiny = movie.copy(sourceBytes = 90_000_000)
+        val state = chooseState(tiny, Settings(), tablet, SimpleTablet)
+        assertEquals(90_000_000L..90_000_000L, state.range)
+        assertEquals(listOf(90_000_000L, 90_000_000L, 90_000_000L), listOf(state.size, state.smaller, state.larger))
+        assertNull(state.choice.spec)
+    }
+
+    @Test
     fun `a kept resolution stays when the size changes, and says what it costs`() {
         val state = chooseState(movie, Settings(keepResolution = Resolution.P1080), tablet, SimpleTablet).copy(bytes = 1_000_000_000)
         assertEquals(Resolution.P1080, state.choice.spec!!.resolution)
