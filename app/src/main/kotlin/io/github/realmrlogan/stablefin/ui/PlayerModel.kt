@@ -469,12 +469,19 @@ class PlayerModel(
     }
 
     private fun trackOptions(type: Int): List<PlayerOption> = player.currentTracks.groups
-        .filter { it.type == type && it.isSupported }
+        .filter { it.type == type && it.isSupported && !it.isEmptyCaptions() }
         .mapIndexed { index, group ->
             val format = group.getTrackFormat(0)
             val label = format.label ?: languageName(format.language) ?: "Track ${index + 1}"
             PlayerOption(label, group.isSelected) { if (type == C.TRACK_TYPE_TEXT) showSubtitles(group) else use(group, index) }
         }
+
+    /** ExoPlayer reports captions for every converted video, in case there are some. A conversion never has any. */
+    private fun Tracks.Group.isEmptyCaptions(): Boolean {
+        val isOriginal = stream?.isOriginal ?: (download?.mediaFile?.endsWith(Downloader.PLAYLIST) != true)
+        val format = getTrackFormat(0)
+        return !isOriginal && MimeTypes.APPLICATION_CEA608 in listOf(format.sampleMimeType, format.codecs)
+    }
 
     private fun use(group: Tracks.Group, number: Int) {
         if (stream?.isOriginal == true) audio = item?.audioTracks?.getOrNull(number)
