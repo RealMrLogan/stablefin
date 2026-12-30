@@ -46,7 +46,9 @@ class PlayerControlsTest {
         settle()
     }
 
+    /** Passes changes of the state on to Compose, lets time pass, and lays out the result. */
     private fun settle(ms: Long = 200) {
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(ms)
         compose.waitForIdle()
     }
