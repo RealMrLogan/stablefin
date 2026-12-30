@@ -25,7 +25,7 @@ echo 1000000000 > /tmp/rate
 python3 proxy.py > out/proxy.txt 2>&1 &
 . ./lib.sh
 set -e
-adb shell wm size 1920x1200; adb shell wm density 240
+adb shell wm size 1080x2400; adb shell wm density 420
 adb install app.apk
 P=$app
 start_times(){ adb shell cmd package compile -f -m $1 $P; for i in $(seq 12); do adb shell am force-stop $P; sleep 1.5; adb shell am start -W -n $P/.MainActivity | sed -n 's/TotalTime: //p'; done | sort -n | tr '\n' ' '; echo " start with $1"; }
@@ -35,18 +35,23 @@ type_into "Server address" "http://10.0.2.2:8097"; type_into Username check; typ
 wait_for Library >/dev/null; sleep 5; tap Library; tap "Zqtest .2026." ; sleep 3
 shot(){ adb exec-out screencap -p > /tmp/s.png; python3 -c "
 from PIL import Image
-im=Image.open('/tmp/s.png').convert('RGB'); im.resize((960,600)).save('out/$1.jpg',quality=80)"; }
+im=Image.open('/tmp/s.png').convert('RGB'); im.thumbnail((1200,1200)); im.save('out/$1.jpg',quality=80)"; }
 note(){ echo "== $1" >> out/proxy.txt; }
 D="1455 57"
-note "fast"; tap "Stream"; sleep 8; set +e; adb shell input tap 960 250; sleep 0.7; shot 01-controls; adb shell input tap $D; sleep 1; shot 02-details
-adb shell input tap 1647 57; sleep 1; shot 03-quality; adb shell input tap 960 500; sleep 1
-(adb shell input swipe 600 1137 1100 1137 5000 &) ; sleep 3.5; shot 04-drag; sleep 3; shot 05-dropped
-adb shell input tap 960 250; sleep 0.5; adb shell input tap $D; sleep 1
-run(){ for i in $(seq -w "$2"); do shot "$1-$i"; sleep 4; done; }
-note "2 Mbps"; echo 2000000 > /tmp/rate; run 10-slow 22
-note "fast again"; echo 1000000000 > /tmp/rate; run 20-fast 14
-note "gone"; echo -1 > /tmp/rate; run 30-gone 16
-note "back"; echo 1000000000 > /tmp/rate; run 40-back 8
-note "server cpu 0.25"; docker update --cpus 0.25 jf >/dev/null; run 50-cpu 26
-adb logcat -d > out/log.txt; adb logcat -d -b crash > out/crash.txt
-grep -E "AndroidRuntime|PlayerModel|Streams|stablefin" out/log.txt | tail -200 > out/app.txt; rm out/log.txt
+
+shot 00-detail
+tap "Stream"; sleep 9; set +e
+adb shell input tap 1200 250; sleep 0.8; shot 01-controls
+adb shell input tap 1722 73; sleep 1; shot 02-details; adb shell input tap 1995 73; sleep 1; shot 03-quality; adb shell input tap 300 400; sleep 1
+(adb shell input swipe 700 1001 1500 1001 5000 &) ; sleep 3.5; shot 04-drag; sleep 3; shot 05-dropped
+adb shell input keyevent BACK; sleep 1; shot 05-back1; sleep 5; shot 05-back2
+sleep 2; tap Download; sleep 4; shot 06-choose; tap Download; sleep 5; shot 07-queued
+for i in $(seq 60); do sleep 4; [ -n "$(find_on_page Play)" ] && break; done; shot 08-downloaded; echo "downloaded after $i"
+docker stop jf >/dev/null; echo -1 > /tmp/rate; note "server off"
+adb shell am force-stop $app; open_app; sleep 6; shot 09-offline-home
+tap "Zqtest .2026."; sleep 3; shot 10-offline-detail; tap Play; sleep 7
+adb shell input tap 1200 250; sleep 0.8; shot 11-offline-controls
+adb shell input tap 1859 73; sleep 1; shot 12-offline-details; adb shell input tap 300 400; sleep 1
+(adb shell input swipe 700 1001 1900 1001 5000 &) ; sleep 3.5; shot 13-offline-drag; sleep 3; shot 14-offline-dropped
+adb shell input tap 1200 250; sleep .5; adb shell input tap 2268 73; sleep 1; shot 15-locked
+adb logcat -d -b crash > out/crash.txt
