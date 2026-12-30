@@ -32,13 +32,13 @@ start_times(){ adb shell cmd package compile -f -m $1 $P; for i in $(seq 12); do
 adb logcat -c
 open_app
 type_into "Server address" "http://10.0.2.2:8097"; type_into Username check; type_into Password check; tap "Sign in"
-wait_for Library >/dev/null; sleep 5; start_times verify; start_times speed-profile; sleep 5; tap Library; tap "Zqtest" ; sleep 3
+wait_for Library >/dev/null; sleep 5; tap Library; tap "Zqtest .2026." ; sleep 3
 shot(){ adb exec-out screencap -p > /tmp/s.png; python3 -c "
 from PIL import Image
 im=Image.open('/tmp/s.png').convert('RGB'); im.resize((960,600)).save('out/$1.jpg',quality=80)"; }
 note(){ echo "== $1" >> out/proxy.txt; }
 D="1455 57"
-note "fast"; tap "Stream"; sleep 6; set +e; adb shell input tap 960 250; sleep 0.7; shot 01-controls; adb shell input tap $D; sleep 1; shot 02-details
+note "fast"; tap "Stream"; sleep 8; set +e; adb shell input tap 960 250; sleep 0.7; shot 01-controls; adb shell input tap $D; sleep 1; shot 02-details
 adb shell input tap 1647 57; sleep 1; shot 03-quality; adb shell input tap 960 500; sleep 1
 (adb shell input swipe 600 1137 1100 1137 5000 &) ; sleep 3.5; shot 04-drag; sleep 3; shot 05-dropped
 adb shell input tap 960 250; sleep 0.5; adb shell input tap $D; sleep 1
