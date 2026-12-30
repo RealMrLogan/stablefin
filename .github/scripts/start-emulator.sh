@@ -3,7 +3,7 @@
 set -euo pipefail
 
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-image="system-images;android-35;google_apis;x86_64"
+image="system-images;android-35;default;x86_64"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 

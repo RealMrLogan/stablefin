@@ -1,24 +1,15 @@
 #!/usr/bin/env bash
 set -uo pipefail
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
-app=io.github.realmrlogan.stablefin; mkdir -p out
-. ./lib.sh
-curl -sSLf -o app.apk https://github.com/RealMrLogan/stablefin/releases/download/0.3.39/stablefin-0.3.39.apk; adb install app.apk
-sleep 45
-open_app
+app=io.github.realmrlogan.stablefin; mkdir -p out; . ./lib.sh
+curl -sSLf -o old.apk https://github.com/RealMrLogan/stablefin/releases/download/0.3.39/stablefin-0.3.39.apk
+adb install $1.apk; sleep 20; open_app
 type_into "Server address" "http://10.0.2.2:8096"; type_into Username check; type_into Password check; tap "Sign in"
 wait_for Library >/dev/null; sleep 4; tap Library; tap "Test Pattern"; sleep 2
 tap Download; sleep 2; tap "last:Download"; wait_for "(Play|Resume)" >/dev/null
-starts(){
-  adb logcat -c
-  for i in 1 2 3 4 5; do
-    adb shell log -t MARK "start $1 $i"; tap "(Play|Resume)"; sleep 5
-    [ $i = 5 ] && { adb shell screenrecord --time-limit 8 --bit-rate 4000000 /sdcard/$1.mp4; adb pull /sdcard/$1.mp4 out/ >/dev/null; python3 frames.py out/$1.mp4; adb exec-out screencap -p > out/$1.png; }
-    adb shell input keyevent BACK; sleep 3
-  done
-  adb logcat -d > out/$1.txt
-  adb logcat -d -s MARK Codec2Client CCodecBufferChannel SurfaceView | grep -E "MARK|setOutputSurface -- gen|Created output|surface" | cut -c1-170
-}
-starts old
-adb install -r new.apk; open_app; sleep 3; tap Library; tap "Test Pattern"; sleep 2
-starts new
+for i in 1 2 3 4 5 6 7 8; do
+  adb install -r $1.apk >/dev/null; open_app; place=$(wait_for "(Play|Resume)"); adb logcat -c; adb shell input tap $place; sleep 4
+  adb shell screenrecord --time-limit 4 /sdcard/r.mp4; adb pull /sdcard/r.mp4 out/r.mp4 >/dev/null
+  adb shell input keyevent BACK; sleep 1
+  echo "$1 $i: moves $(adb logcat -d | grep -c 'setOutputSurface -- gen'), migrations: $(adb logcat -d | grep -oE 'local generation change.*|buffer migration.*' | tr '\n' ';'); $(python3 frames.py out/r.mp4 | tr '\n' ' ')" | tee -a out/$1.txt
+done
