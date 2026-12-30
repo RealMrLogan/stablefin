@@ -14,9 +14,9 @@ sudo udevadm trigger --name-match=kvm
 (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name fire --package "$image"
 config="$ANDROID_AVD_HOME/fire.avd/config.ini"
-sed -i -E '/^(hw\.lcd\.|skin\.|disk\.dataPartition)/d' "$config"
-# The screen of a Fire HD 10.
-printf '%s\n' hw.lcd.width=1920 hw.lcd.height=1200 hw.lcd.density=240 disk.dataPartition.size=2G >> "$config"
+sed -i -E '/^(hw\.lcd\.|hw\.keyboard=|skin\.|disk\.dataPartition)/d' "$config"
+# The screen of a Fire HD 10. With a real keyboard no keyboard covers the fields.
+printf '%s\n' hw.keyboard=yes hw.lcd.width=1920 hw.lcd.height=1200 hw.lcd.density=240 disk.dataPartition.size=2G >> "$config"
 
 nohup "$ANDROID_HOME/emulator/emulator" -avd fire -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
@@ -26,8 +26,6 @@ adb="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do
   if ! kill -0 $emulator 2> /dev/null; then break; fi
   if [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
-    # Without an on-screen keyboard, all fields stay in view.
-    "$adb" shell ime disable com.android.inputmethod.latin/.LatinIME
     echo "The emulator is ready."
     exit 0
   fi
