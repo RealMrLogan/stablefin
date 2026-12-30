@@ -31,7 +31,7 @@ start_times(){ adb shell cmd package compile -f -m $1 $P; for i in $(seq 12); do
 adb logcat -c
 open_app
 type_into "Server address" "http://10.0.2.2:8097"; type_into Username check; type_into Password check; tap "Sign in"
-wait_for Library >/dev/null; sleep 5; adb shell wm density; adb shell wm size; adb shell wm size 1080x2400; adb shell wm density 420; sleep 4; adb shell am force-stop $app; open_app; sleep 5; shot 00-home; tap Library; tap "Zqtest .2026." ; sleep 3
+wait_for Library >/dev/null; sleep 5; tap Library; tap "Zqtest .2026." ; sleep 3
 shot(){ adb exec-out screencap -p > /tmp/s.png; python3 -c "
 from PIL import Image
 im=Image.open('/tmp/s.png').convert('RGB'); im.thumbnail((1200,1200)); im.save('out/$1.jpg',quality=80)"; }

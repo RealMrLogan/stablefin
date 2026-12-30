@@ -13,7 +13,10 @@ sudo udevadm trigger --name-match=kvm
 
 (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name fire --package "$image"
-echo "disk.dataPartition.size=2G" >> "$ANDROID_AVD_HOME/fire.avd/config.ini"
+config="$ANDROID_AVD_HOME/fire.avd/config.ini"
+sed -i -E '/^(hw\.lcd\.|skin\.|disk\.dataPartition)/d' "$config"
+# The screen of a Fire HD 10.
+printf '%s\n' hw.lcd.width=1080 hw.lcd.height=2400 hw.lcd.density=420 disk.dataPartition.size=2G >> "$config"
 
 nohup "$ANDROID_HOME/emulator/emulator" -avd fire -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
@@ -23,8 +26,6 @@ adb="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do
   if ! kill -0 $emulator 2> /dev/null; then break; fi
   if [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
-    "$adb" shell wm size 1920x1200
-    "$adb" shell wm density 240
     # Without an on-screen keyboard, all fields stay in view.
     "$adb" shell ime disable com.android.inputmethod.latin/.LatinIME
     echo "The emulator is ready."
