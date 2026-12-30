@@ -2,7 +2,7 @@
 set -uo pipefail
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 app=io.github.realmrlogan.stablefin
-mkdir -p out media/movies/"Chapters (2026)"
+mkdir -p out media/movies/"Zqtest (2026)"
 printf ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=60\ntitle=The city above\n[CHAPTER]\nTIMEBASE=1/1\nSTART=60\nEND=200\ntitle=The machine halls\n[CHAPTER]\nTIMEBASE=1/1\nSTART=200\nEND=600\ntitle=The flood\n' > media/ch.txt
 docker run -d --name jf --network host -v "$PWD/media:/media" jellyfin/jellyfin:12.4 >/dev/null
 s=http://localhost:8096
@@ -14,7 +14,7 @@ ask Startup/User >/dev/null
 post Startup/User '{"Name":"check","Password":"check"}'
 post Startup/RemoteAccess '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
 ask Startup/Complete -X POST
-docker exec jf /usr/lib/jellyfin-ffmpeg/ffmpeg -y -v error -f lavfi -i testsrc2=s=1920x1080:r=24:d=600 -f lavfi -i "sine=f=300:d=600" -i /media/ch.txt -map 0:v -map 1:a -map_metadata 2 -c:v libx264 -preset ultrafast -b:v 6M -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a aac -ac 2 "/media/movies/Chapters (2026)/Chapters (2026).mkv"
+docker exec jf /usr/lib/jellyfin-ffmpeg/ffmpeg -y -v error -f lavfi -i testsrc2=s=1920x1080:r=24:d=600 -f lavfi -i "sine=f=300:d=600" -i /media/ch.txt -map 0:v -map 1:a -map_metadata 2 -c:v libx264 -preset ultrafast -b:v 6M -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a aac -ac 2 "/media/movies/Zqtest (2026)/Zqtest (2026).mkv"
 A='Authorization: MediaBrowser Client="c", Device="c", DeviceId="c", Version="1"'
 T=$(post Users/AuthenticateByName '{"Username":"check","Pw":"check"}' -H "$A" | python3 -c 'import json,sys;print(json.load(sys.stdin)["AccessToken"])')
 AT="$A, Token=\"$T\""
@@ -24,17 +24,21 @@ ask "Items?recursive=true&includeItemTypes=Movie&fields=Trickplay,Chapters" -H "
 echo 1000000000 > /tmp/rate
 python3 proxy.py > out/proxy.txt 2>&1 &
 . ./lib.sh
+set -e
+adb shell wm size 1920x1200; adb shell wm density 240
 adb install app.apk
+P=$app
+start_times(){ adb shell cmd package compile -f -m $1 $P; for i in $(seq 12); do adb shell am force-stop $P; sleep 1.5; adb shell am start -W -n $P/.MainActivity | sed -n 's/TotalTime: //p'; done | sort -n | tr '\n' ' '; echo " start with $1"; }
 adb logcat -c
 open_app
 type_into "Server address" "http://10.0.2.2:8097"; type_into Username check; type_into Password check; tap "Sign in"
-wait_for Library >/dev/null; sleep 5; tap Library; tap "Chapters (2026)" ; sleep 3
+wait_for Library >/dev/null; sleep 5; start_times verify; start_times speed-profile; sleep 5; tap Library; tap "Zqtest" ; sleep 3
 shot(){ adb exec-out screencap -p > /tmp/s.png; python3 -c "
 from PIL import Image
 im=Image.open('/tmp/s.png').convert('RGB'); im.resize((960,600)).save('out/$1.jpg',quality=80)"; }
 note(){ echo "== $1" >> out/proxy.txt; }
 D="1455 57"
-note "fast"; tap "Stream"; sleep 6; adb shell input tap 960 250; sleep 0.7; shot 01-controls; adb shell input tap $D; sleep 1; shot 02-details
+note "fast"; tap "Stream"; sleep 6; set +e; adb shell input tap 960 250; sleep 0.7; shot 01-controls; adb shell input tap $D; sleep 1; shot 02-details
 adb shell input tap 1647 57; sleep 1; shot 03-quality; adb shell input tap 960 500; sleep 1
 (adb shell input swipe 600 1137 1100 1137 5000 &) ; sleep 3.5; shot 04-drag; sleep 3; shot 05-dropped
 adb shell input tap 960 250; sleep 0.5; adb shell input tap $D; sleep 1
