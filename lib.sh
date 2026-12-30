@@ -51,6 +51,6 @@ type_into() {
 }
 
 open_app() {
-  adb shell am start -W -n "$app/.MainActivity" > /dev/null
+  adb shell am start -W -n "$app/io.github.realmrlogan.stablefin.MainActivity" > /dev/null
 }
 
