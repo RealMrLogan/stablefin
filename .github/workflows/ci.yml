@@ -13,24 +13,25 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
+# The tools are named by commit, because a tag can move to other code later.
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - name: Install the Android platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
       - name: Test, lint and build
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease -Proborazzi.test.record=true --console=plain
-      - uses: actions/upload-artifact@v7
+        run: ./gradlew style :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease -Proborazzi.test.record=true --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: reports
@@ -38,7 +39,7 @@ jobs:
             app/build/outputs/screens
             app/build/reports
             core/build/reports
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: stablefin-unsigned
           path: app/build/outputs/apk/release/*.apk
@@ -50,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: stablefin-unsigned
       - name: Sign
@@ -76,20 +77,20 @@ jobs:
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/key" --ks-key-alias "$(property keyAlias)" \
             --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" app-release-unsigned.apk
           "$tools/apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $CERTIFICATE"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: stablefin
           path: stablefin-*.apk
 
   # Installs the signed app over the release that people have now, on an emulator with the Android version of a Fire
-  # tablet. A version that does not open, or loses the sign-in, is never published.
+  # tablet. A version that does not open, loses the sign-in, or cannot play a download offline is never published.
   check:
     needs: sign
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: stablefin
           path: new
@@ -107,7 +108,7 @@ jobs:
       - name: Take a picture of a failure
         if: failure()
         run: timeout 60 "$ANDROID_HOME/platform-tools/adb" exec-out screencap -p > screen.png || true
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
           name: failed-check
@@ -122,7 +123,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: stablefin
       - name: Publish

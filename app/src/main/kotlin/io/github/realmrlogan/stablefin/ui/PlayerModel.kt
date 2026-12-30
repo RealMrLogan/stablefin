@@ -53,7 +53,6 @@ import io.github.realmrlogan.stablefin.stream.Streams
 import io.github.realmrlogan.stablefin.stream.closestTo
 import io.github.realmrlogan.stablefin.stream.forAutomatic
 import io.github.realmrlogan.stablefin.stream.streamQualities
-import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
 import java.io.IOException
@@ -441,7 +440,7 @@ class PlayerModel(
     private fun publish() = _state.update {
         it.copy(
             playing = player.isPlaying,
-            buffering = it.error == null && (player.playbackState == Player.STATE_BUFFERING || it.reconnecting && player.playbackState == Player.STATE_IDLE),
+            buffering = it.error == null && (player.playbackState == Player.STATE_BUFFERING || (it.reconnecting && player.playbackState == Player.STATE_IDLE)),
             ended = player.playbackState == Player.STATE_ENDED,
             durationMs = player.duration.takeIf { duration -> duration > 0 } ?: it.durationMs,
             audio = audioOptions(),

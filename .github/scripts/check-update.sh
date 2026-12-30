@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uses the app on a running emulator the way a person does: sign in with the version that is out now, install the new
-# one over it, and look at the main pages. Usage: check-update.sh <new apk> [<current apk>]
-# Needs a Jellyfin server on port 8096 with the user "check" and the password "check".
+# one over it, look at the main pages, download a movie, and play it without the server.
+# Usage: check-update.sh <new apk> [<current apk>]. Needs the server from start-jellyfin.sh on port 8096.
 set -euo pipefail
 
 new=$1
@@ -17,12 +17,16 @@ fail() {
   exit 1
 }
 
-# Prints the middle of the first element with this text or description. A "field:" in front asks for the text field, not its label.
+# Prints the middle of the first element with this text or description. A "field:" in front asks for the text field, not
+# its label, and a "last:" for the last element, such as the button on a page with the same title.
 find_on_page() {
   adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1 || return 0
-  local pattern="(text|content-desc)=\"$1\""
-  case $1 in field:*) pattern="content-desc=\"${1#field:}\"" ;; esac
-  adb exec-out cat /sdcard/page.xml | tr '>' '\n' | grep -E "$pattern" | head -1 |
+  local pattern="(text|content-desc)=\"${1#last:}\"" which="head"
+  case $1 in
+    field:*) pattern="content-desc=\"${1#field:}\"" ;;
+    last:*) which="tail" ;;
+  esac
+  adb exec-out cat /sdcard/page.xml | tr '>' '\n' | grep -E "$pattern" | "$which" -1 |
     sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
     awk 'NF == 4 { print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
 }
@@ -88,9 +92,23 @@ wait_for "Not downloaded" > /dev/null
 tap "Settings"
 wait_for "Server and account" > /dev/null
 
-echo "Start again"
+echo "Download a movie"
+tap "Library"
+tap "Test Pattern"
+tap "Download"
+wait_for "Close" > /dev/null
+tap "last:Download"
+wait_for "Play" > /dev/null
+
+echo "Play it after a restart, without the server"
+docker stop stablefin-check-8096 > /dev/null
 adb shell am force-stop "$app"
 open_app
-wait_for "Downloaded" > /dev/null
+tap "Test Pattern"
+tap "Play"
+sleep 20
+adb shell input keyevent BACK
+# The page only offers this once some of the movie has played.
+wait_for "Resume" > /dev/null
 no_crash
 echo "The update works."
