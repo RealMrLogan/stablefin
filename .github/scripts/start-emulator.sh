@@ -26,8 +26,6 @@ adb="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do
   if ! kill -0 $emulator 2> /dev/null; then break; fi
   if [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
-    # Without an on-screen keyboard, all fields stay in view.
-    for keyboard in $("$adb" shell ime list -a -s | tr -d '\r'); do "$adb" shell ime disable "$keyboard"; done
     echo "The emulator is ready."
     exit 0
   fi

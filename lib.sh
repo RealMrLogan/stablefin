@@ -42,8 +42,8 @@ type_into() {
   tap "field:$1"
   sleep 1
   adb shell input text "$2"
-  adb shell dumpsys input_method | grep -E "mInputShown|mCurMethodId" >&2
-  adb exec-out screencap -p > "out/type-$1.png"
+  # The keyboard would cover the next field. Back closes it, but without a keyboard it would close the app.
+  if adb shell dumpsys input_method | grep -q mInputShown=true; then adb shell input keyevent BACK; fi
 }
 
 open_app() {
