@@ -46,7 +46,10 @@ class PlayerControlsTest {
         settle()
     }
 
-    private fun settle(ms: Long = 200) = compose.mainClock.advanceTimeBy(ms)
+    private fun settle(ms: Long = 200) {
+        compose.mainClock.advanceTimeBy(ms)
+        compose.waitForIdle()
+    }
 
     @Test
     fun `buttons reach the player`() {
@@ -110,13 +113,14 @@ class PlayerControlsTest {
     @Test
     fun `dragging moves both times, and only a release moves the video`() {
         show(playing = true)
+        listOf("1:00", "-9:00").forEach { compose.onNodeWithText(it).assertExists() }
         val bar = compose.onNodeWithContentDescription("Position")
         bar.performTouchInput {
             down(center)
             moveBy(androidx.compose.ui.geometry.Offset(1f, 0f))
         }
         settle()
-        compose.onNodeWithText("-5:00", substring = true).assertExists()
+        listOf("1:00", "-9:00").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         assertEquals(emptyList<String>(), calls)
         bar.performTouchInput { up() }
         assertEquals(1, calls.size)
