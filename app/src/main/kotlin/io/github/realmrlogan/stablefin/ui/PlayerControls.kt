@@ -222,7 +222,8 @@ private fun BoxScope.BottomBar(state: PlayerState, progress: Progress, overlay: 
                 Preview(state, shown, measures.preview, Modifier.aboveThumb(shown.toFloat() / duration, (measures.bottom - Tide.ControlHeight) / 2 + 8.dp))
             }
         }
-        Words("-${Format.clock(duration - shown)}", Type.Row.copy(textAlign = TextAlign.End), Modifier.width(88.dp), maxLines = 1)
+        // Whole seconds, so that both times always add up to the length.
+        Words("-${Format.clock((duration / 1000 - shown / 1000) * 1000)}", Type.Row.copy(textAlign = TextAlign.End), Modifier.width(88.dp), maxLines = 1)
     }
 }
 
