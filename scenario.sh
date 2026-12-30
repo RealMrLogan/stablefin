@@ -44,7 +44,7 @@ adb shell input tap 1200 250; sleep 0.8; shot 01-controls
 adb shell input tap 1722 73; sleep 1; shot 02-details; adb shell input tap 1995 73; sleep 1; shot 03-quality; adb shell input tap 300 400; sleep 1
 (adb shell input swipe 700 1001 1500 1001 5000 &) ; sleep 3.5; shot 04-drag; sleep 3; shot 05-dropped
 adb shell input keyevent BACK; sleep 1; shot 05-back1; sleep 5; shot 05-back2
-sleep 2; tap Download; sleep 4; shot 06-choose; tap Download; sleep 5; shot 07-queued
+sleep 2; tap Download; sleep 4; shot 06-choose; adb shell input tap 540 2288; sleep 5; shot 07-queued
 for i in $(seq 60); do sleep 4; [ -n "$(find_on_page Play)" ] && break; done; shot 08-downloaded; echo "downloaded after $i"
 docker stop jf >/dev/null; echo -1 > /tmp/rate; note "server off"
 adb shell am force-stop $app; open_app; sleep 6; shot 09-offline-home
