@@ -52,6 +52,8 @@ type_into() {
   tap "field:$1"
   sleep 1
   adb shell input text "$2"
+  # The keyboard would cover the next field. Back closes it, but without a keyboard it would close the app.
+  if adb shell dumpsys input_method | grep -q mInputShown=true; then adb shell input keyevent BACK; fi
 }
 
 open_app() {
