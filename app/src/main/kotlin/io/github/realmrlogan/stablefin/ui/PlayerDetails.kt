@@ -43,7 +43,7 @@ internal fun playerDetails(
             listOfNotNull(Format.resolution(it.sourceWidth, it.sourceHeight), Format.codec(it.sourceCodec), it.sourceBitrate?.let(Format::rate)).joinToString(", ")
         }.orEmpty(),
         "Sound" to player.audioFormat?.let { listOfNotNull(formatName(it.sampleMimeType), channels(it.channelCount)).joinToString(", ") }.orEmpty(),
-        "Connection" to if (stream == null) "" else Format.rate(networkBitrate),
+        "Connection" to if (stream == null || networkBitrate == 0L) "" else Format.rate(networkBitrate),
         "Loaded ahead" to if (stream == null) "" else "${player.totalBufferedDuration / 1_000} seconds",
     )
     return PlayerDetails(summary(stream, leftOriginal), facts.filter { it.second.isNotEmpty() })

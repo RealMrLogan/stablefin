@@ -24,7 +24,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import io.github.realmrlogan.stablefin.core.Downloader
 import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
 import io.github.realmrlogan.stablefin.data.Chapter
@@ -42,6 +41,7 @@ import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.defaultAudio
 import io.github.realmrlogan.stablefin.stream.AutoTrackSelection
+import io.github.realmrlogan.stablefin.stream.ConnectionSpeed
 import io.github.realmrlogan.stablefin.stream.KeptPieces
 import io.github.realmrlogan.stablefin.stream.LoadTimes
 import io.github.realmrlogan.stablefin.stream.PatientLoads
@@ -132,13 +132,13 @@ class PlayerModel(
     private var changing: Job? = null
     private var reconnects = 0
 
-    private val network = DefaultBandwidthMeter.getSingletonInstance(context)
+    private val speed = ConnectionSpeed()
     private val kept = KeptPieces(
         DefaultDataSource.Factory(
             context,
             OkHttpDataSource.Factory(http)
                 .setDefaultRequestProperties(connection.client.value?.let { mapOf("Authorization" to it.authorizationHeader) }.orEmpty()),
-        ),
+        ).setTransferListener(speed),
     )
     private val sources = DefaultMediaSourceFactory(kept).setLoadErrorHandlingPolicy(PatientLoads())
 
@@ -147,7 +147,6 @@ class PlayerModel(
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(sources)
         .setTrackSelector(DefaultTrackSelector(context, AutoTrackSelection.Factory { stream?.auto }))
-        .setBandwidthMeter(network)
         .setLoadControl(loading)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -366,7 +365,7 @@ class PlayerModel(
         if (!isSlow || !settings.settings.value.autoQuality || changing?.isActive == true) return
         slowStream.jumped()
         change(quietly = true, then = { leftOriginal = true }) {
-            val limit = minOf(network.bitrateEstimate, playing.quality.bitrate?.toLong() ?: Long.MAX_VALUE)
+            val limit = minOf(speed.bitsPerSecond, playing.quality.bitrate?.toLong() ?: Long.MAX_VALUE)
             // Starts small, because its first piece has to be here before the old stream runs out.
             convert(knowQualities(), qualities.forAutomatic(), (limit * SMALL_SHARE).toInt())
         }
@@ -490,7 +489,7 @@ class PlayerModel(
         player.trackSelectionParameters = builder.build()
     }
 
-    fun details(): PlayerDetails = playerDetails(player, item, download, stream, leftOriginal, network.bitrateEstimate)
+    fun details(): PlayerDetails = playerDetails(player, item, download, stream, leftOriginal, speed.bitsPerSecond)
 
     fun save() {
         if (player.playbackState == Player.STATE_IDLE) return

@@ -78,7 +78,7 @@ private class Measures(
 )
 
 private val OnTablet = Measures(76.dp, 84.dp, 52.dp, 12.dp, 112.dp, 80.dp, 48.dp, 10.dp, 256.dp, 320.dp, 400.dp, 48.dp)
-private val OnPhone = Measures(56.dp, 60.dp, 44.dp, 8.dp, 84.dp, 60.dp, 32.dp, 8.dp, 176.dp, 420.dp, 520.dp, 44.dp)
+private val OnPhone = Measures(56.dp, 60.dp, 44.dp, 8.dp, 84.dp, 60.dp, 32.dp, 8.dp, 176.dp, 520.dp, 520.dp, 44.dp)
 
 @Composable
 private fun measures(): Measures = if (currentWindow().isShort) OnPhone else OnTablet
