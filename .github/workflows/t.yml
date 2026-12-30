@@ -1,0 +1,16 @@
+name: Look for flashes
+on: {push: {branches: [ci-flash]}}
+permissions: {contents: write}
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: (.github/scripts/start-jellyfin.sh > jf.txt 2>&1; echo done >> jf.txt) & .github/scripts/start-emulator.sh; wait
+      - shell: bash
+        run: |
+          (which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)) > /dev/null 2>&1; pip install -q --break-system-packages numpy
+          timeout 900 ./scenario.sh > s.txt 2>&1; mkdir -p out; mv s.txt jf.txt out/
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git checkout --orphan ci-flash-result; git rm -rfq --cached .; git add -f out; git commit -qm Result; git push -qf origin ci-flash-result
