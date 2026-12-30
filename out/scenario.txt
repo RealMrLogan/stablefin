@@ -1,0 +1,51 @@
+Unable to find image 'jellyfin/jellyfin:12.4' locally
+12.4: Pulling from jellyfin/jellyfin
+0a41bce6ef14: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+5ec2bdefc613: Pulling fs layer
+f2be67225471: Pulling fs layer
+eb04fc9266f4: Pulling fs layer
+da8ad6b41798: Pulling fs layer
+e4f64296b96e: Pulling fs layer
+526fffcbc249: Pulling fs layer
+00d1feae788f: Pulling fs layer
+2ad4c3afb22d: Pulling fs layer
+4f4fb700ef54: Already exists
+eb04fc9266f4: Download complete
+00d1feae788f: Download complete
+e4f64296b96e: Download complete
+f2be67225471: Download complete
+0a41bce6ef14: Download complete
+da8ad6b41798: Download complete
+526fffcbc249: Download complete
+5ec2bdefc613: Download complete
+f2be67225471: Pull complete
+0a41bce6ef14: Pull complete
+2ad4c3afb22d: Download complete
+526fffcbc249: Pull complete
+4f4fb700ef54: Pull complete
+2ad4c3afb22d: Pull complete
+eb04fc9266f4: Pull complete
+00d1feae788f: Pull complete
+5ec2bdefc613: Pull complete
+da8ad6b41798: Pull complete
+e4f64296b96e: Pull complete
+Digest: sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+Status: Downloaded newer image for jellyfin/jellyfin:12.4
+curl: (7) Failed to connect to localhost port 8096 after 0 ms: Could not connect to server
+curl: (22) The requested URL returned error: 503
+{"Items":[{"Name":"Zqtest (2026)","ServerId":"1321a250e49242c1928571aa5b07027e","Id":"becca9c177541cd83cc79ba3abb06ae2","Container":"mkv","ChannelId":null,"RunTimeTicks":6000230000,"ProductionYear":2026,"IsFolder":false,"Type":"Movie","UserData":{"PlaybackPositionTicks":0,"PlayCount":0,"IsFavorite":false,"Played":false,"Key":"becca9c1-7754-1cd8-3cc7-9ba3abb06ae2","ItemId":"becca9c177541cd83cc79ba3abb06ae2"},"VideoType":"VideoFile","ImageTags":{"Primary":"7794b2bba8a3e80359a3d087528f39b6"},"BackdropImageTags":[],"ImageBlurHashes":{"Primary":{"7794b2bba8a3e80359a3d087528f39b6":"W~LN[H;ss%z6iP]~xvnzbEnUafs,j[jZbHf8jsj?xuskjZaPnlsm"}},"Chapters":[{"StartPositionTicks":0,"Name":"The city above","ImageDateModified":"0001-01-01T00:00:00.0000000Z"},{"StartPositionTicks":600000000,"Name":"The machine halls","ImageDateModified":"0001-01-01T00:00:00.0000000Z"},{"StartPositionTicks":2000000000,"Name":"The flood","ImageDateModified":"0001-01-01T00:00:00.0000000Z"}],"Trickplay":{"becca9c177541cd83cc79ba3abb06ae2":{"320":{"Width":320,"Height":180,"TileWidth":10,"TileHeight":10,"ThumbnailCount":60,"Interval":10000,"Bandwidth":3311}}},"LocationType":"FileSystem","MediaType":"Video"}],"TotalRecordCount":1,"StartIndex":0}
+Performing Streamed Install
+Success
+Found: field:Server address
+Found: field:Username
+Found: field:Password
+Found: Sign in
+Found: Library
+Found: Library
+Found: Zqtest .2026.
+Found: Stream
+Found: Download
+downloaded after 9
+Found: Zqtest .2026.
+Found: (Play|Resume)

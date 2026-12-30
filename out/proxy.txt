@@ -1,0 +1,91 @@
+  14.7 REQ POST /Users/AuthenticateByName HTTP/1.1
+  14.9 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&recursive=true&includeItemTypes=Movie&fields=SortName%2CGen
+  15.1 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&recursive=true&includeItemTypes=Series&fields=SortName%2CGe
+  23.9 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&recursive=true&includeItemTypes=Movie&fields=SortName%2CGen
+  24.0 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&recursive=true&includeItemTypes=Series&fields=SortName%2CGe
+  26.0 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+  31.4 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+  32.4 REQ GET /Playback/BitrateTest?size=4000000 HTTP/1.1
+  32.8 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  33.0 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  33.0 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  51.7 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/Trickplay/320/0.jpg HTTP/1.1
+  56.8 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/stream?static=true HTTP/1.1
+  63.7 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+  63.7 REQ POST /UserItems/becca9c177541cd83cc79ba3abb06ae2/UserData?userId=23c421104fd9422a8adc3c0a1e030550 HTTP/1.1
+  78.8 REQ GET /Items?userId=23c421104fd9422a8adc3c0a1e030550&ids=becca9c177541cd83cc79ba3abb06ae2&fields=SortName%2CGenr
+  78.9 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=23c421104fd9422a8adc3c0a1e030550 HTTP/1.1
+  79.0 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/master.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Med
+  79.1 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Media
+  79.1 REQ piece 0 at 2001629
+  81.3 REQ piece 1 at 2001629
+  82.1 REQ piece 2 at 2001629
+  82.9 REQ piece 3 at 2001629
+  83.8 REQ piece 4 at 2001629
+  84.6 REQ piece 5 at 2001629
+  85.5 REQ piece 6 at 2001629
+  86.2 REQ piece 7 at 2001629
+  87.1 REQ piece 8 at 2001629
+  87.8 REQ piece 9 at 2001629
+  88.7 REQ piece 10 at 2001629
+  89.4 REQ piece 11 at 2001629
+  90.3 REQ piece 12 at 2001629
+  91.1 REQ piece 13 at 2001629
+  91.9 REQ piece 14 at 2001629
+  92.7 REQ piece 15 at 2001629
+  93.4 REQ piece 16 at 2001629
+  94.2 REQ piece 17 at 2001629
+  95.1 REQ piece 18 at 2001629
+  95.9 REQ piece 19 at 2001629
+  96.7 REQ piece 20 at 2001629
+  97.4 REQ piece 21 at 2001629
+  98.3 REQ piece 22 at 2001629
+  99.1 REQ piece 23 at 2001629
+ 100.0 REQ piece 24 at 2001629
+ 100.8 REQ piece 25 at 2001629
+ 101.7 REQ piece 26 at 2001629
+ 102.1 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=23c421104fd9422a8adc3c0a1e030550 HTTP/1.1
+ 102.2 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/master.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Med
+ 102.2 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Media
+ 102.3 REQ piece 44 at 2001629
+ 102.4 REQ piece 27 at 2001629
+ 103.8 REQ piece 28 at 2001629
+ 105.3 REQ piece 29 at 2001629
+ 106.2 REQ piece 45 at 2001629
+ 107.0 REQ piece 30 at 2001629
+ 108.0 REQ piece 46 at 2001629
+ 108.6 REQ piece 31 at 2001629
+ 109.6 REQ piece 47 at 2001629
+ 110.3 REQ piece 32 at 2001629
+ 111.2 REQ piece 48 at 2001629
+ 111.8 REQ piece 33 at 2001629
+ 112.8 REQ piece 49 at 2001629
+ 113.6 REQ piece 34 at 2001629
+ 114.4 REQ piece 50 at 2001629
+ 115.2 REQ piece 35 at 2001629
+ 115.9 REQ piece 51 at 2001629
+ 116.9 REQ piece 36 at 2001629
+ 117.5 REQ piece 52 at 2001629
+ 118.6 REQ piece 37 at 2001629
+ 119.2 REQ piece 53 at 2001629
+ 120.2 REQ piece 38 at 2001629
+ 121.0 REQ piece 54 at 2001629
+ 121.6 REQ piece 39 at 2001629
+ 122.8 REQ piece 55 at 2001629
+ 123.1 REQ piece 40 at 2001629
+ 124.0 REQ piece 56 at 2001629
+ 124.9 REQ piece 41 at 2001629
+ 125.7 REQ piece 57 at 2001629
+ 126.6 REQ piece 42 at 2001629
+ 127.3 REQ DELETE /Videos/ActiveEncodings?deviceId=885cfaae-6e6b-41c2-9108-6fa662264086&playSessionId=76d59e0673844aaabd6
+ 128.0 REQ piece 43 at 2001629
+ 128.7 REQ DELETE /Videos/ActiveEncodings?deviceId=885cfaae-6e6b-41c2-9108-6fa662264086&playSessionId=31241de68cca42e9a56
+ 128.9 REQ POST /Items/becca9c177541cd83cc79ba3abb06ae2/PlaybackInfo?userId=23c421104fd9422a8adc3c0a1e030550 HTTP/1.1
+ 128.9 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/master.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Med
+ 128.9 REQ GET /videos/becca9c1-7754-1cd8-3cc7-9ba3abb06ae2/main.m3u8?DeviceId=885cfaae-6e6b-41c2-9108-6fa662264086&Media
+ 128.9 REQ piece 58 at 2001629
+ 130.8 REQ piece 59 at 2001629
+ 131.0 REQ piece 60 at 2001629
+ 131.6 REQ DELETE /Videos/ActiveEncodings?deviceId=885cfaae-6e6b-41c2-9108-6fa662264086&playSessionId=b3b4cf572139457ba0c
+ 131.6 REQ GET /Videos/becca9c177541cd83cc79ba3abb06ae2/Trickplay/320/0.jpg HTTP/1.1
+== server off
