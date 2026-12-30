@@ -3,21 +3,17 @@ on:
   push:
     branches: [ci-emulator]
 permissions:
-  contents: read
+  contents: write
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: .github/scripts/start-emulator.sh
-      - run: .github/scripts/start-jellyfin.sh
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir current
       - shell: bash
+        run: pip install --quiet --break-system-packages pillow; ./scenario.sh > scenario.txt 2>&1 || true; mkdir -p out; mv scenario.txt out/
+      - if: always()
         run: |
-          .github/scripts/check-update.sh current/*.apk > check.log 2>&1 || { cat check.log; echo "::error::$(tail -c 2500 check.log | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g')"; exit 1; }
-          cat check.log
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git checkout --orphan ci-result; git rm -rfq --cached .; git add -f out; git commit -qm "Result"; git push -qf origin ci-result

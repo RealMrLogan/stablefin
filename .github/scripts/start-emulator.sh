@@ -25,6 +25,8 @@ for _ in $(seq 150); do
   if [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
     "$adb" shell wm size 1920x1200
     "$adb" shell wm density 240
+    # Without an on-screen keyboard, all fields stay in view.
+    "$adb" shell ime disable com.android.inputmethod.latin/.LatinIME
     echo "The emulator is ready."
     exit 0
   fi
