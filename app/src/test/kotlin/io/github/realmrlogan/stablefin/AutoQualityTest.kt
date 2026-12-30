@@ -47,8 +47,9 @@ class AutoQualityTest {
     }
 
     @Test
-    fun `raises the quality step by step while there is room`() {
+    fun `raises the quality as far as there is room`() {
         assertEquals(8_000_000, auto(1_500_000).play(16, loadMs = 1_000).last())
+        assertEquals("One change is enough", listOf(900_000, 900_000, 900_000, 4_000_000), auto(900_000).play(4, loadMs = 1_400))
         assertEquals("Not enough room for twice the bitrate", 4_000_000, auto(4_000_000).play(20, loadMs = 5_000).last())
     }
 

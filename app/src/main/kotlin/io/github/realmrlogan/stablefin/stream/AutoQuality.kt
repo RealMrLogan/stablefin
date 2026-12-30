@@ -62,8 +62,8 @@ class AutoQuality(private val bitrates: List<Int>, start: Int, private val now: 
         val last = speeds.lastOrNull() ?: return chosen
         if (last < 1 && (bufferedMs < COMFORTABLE_MS || speeds.takeLast(2).count { it < 1 } == 2)) {
             lower(last)
-        } else if (canRaise(bufferedMs)) {
-            change(chosen - 1)
+        } else if (speeds.size == 3 && bufferedMs >= COMFORTABLE_MS && now() - changedAt >= SETTLE_MS) {
+            (0..<chosen).firstOrNull(::bears)?.let(::change)
         }
         return chosen
     }
@@ -79,12 +79,10 @@ class AutoQuality(private val bitrates: List<Int>, start: Int, private val now: 
         return true
     }
 
-    private fun canRaise(bufferedMs: Long): Boolean {
-        val next = chosen - 1
-        if (next < 0 || speeds.size < 3 || bufferedMs < COMFORTABLE_MS) return false
-        if (now() < blockedUntil[next] || now() - changedAt < SETTLE_MS) return false
-        val needed = 1.5 * bitrates[next] / bitrates[chosen]
-        return speeds.all { it >= needed }
+    /** Whether pieces at a [higher] bitrate should arrive fast enough, with room to spare. */
+    private fun bears(higher: Int): Boolean {
+        val needed = 1.5 * bitrates[higher] / bitrates[chosen]
+        return now() >= blockedUntil[higher] && speeds.all { it >= needed }
     }
 
     private fun lower(speed: Double) {
@@ -126,7 +124,7 @@ class SlowStream {
         if (playing) levels.addLast(bufferedMs)
         if (levels.size > WATCHED_SECONDS) levels.removeFirst()
         val shrinking = levels.size == WATCHED_SECONDS && levels.last() < levels.first() - WATCHED_SECONDS * 200
-        return stalledFor >= MOST_STALLED_SECONDS || (shrinking && bufferedMs < 15_000)
+        return stalledFor >= MOST_STALLED_SECONDS || (shrinking && bufferedMs < 25_000)
     }
 
     fun jumped() {

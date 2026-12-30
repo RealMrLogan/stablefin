@@ -305,6 +305,7 @@ class PlayerModel(
                 then()
             } catch (e: IOException) {
                 Log.i(TAG, "No other stream: $e")
+                if (player.playerError != null) return@launch reconnect(player.currentPosition)
                 if (!quietly) _state.update { it.copy(notice = "Cannot change this now. Check the network connection.") }
             } finally {
                 loading.paused = false
@@ -366,7 +367,8 @@ class PlayerModel(
         slowStream.jumped()
         change(quietly = true, then = { leftOriginal = true }) {
             val limit = minOf(network.bitrateEstimate, playing.quality.bitrate?.toLong() ?: Long.MAX_VALUE)
-            convert(knowQualities(), qualities.forAutomatic(), (limit * SAFE_SHARE).toInt())
+            // Starts small, because its first piece has to be here before the old stream runs out.
+            convert(knowQualities(), qualities.forAutomatic(), (limit * SMALL_SHARE).toInt())
         }
     }
 
@@ -403,6 +405,8 @@ class PlayerModel(
         override fun onPlayerError(error: PlaybackException) {
             val isNetwork = error.errorCode / 1000 == PlaybackException.ERROR_CODE_IO_UNSPECIFIED / 1000
             when {
+                // The old stream ran out while the next one was on its way.
+                loading.paused -> Unit
                 _state.value.local || (stream?.isOriginal == true && !isNetwork) -> playConverted()
                 isNetwork -> reconnect(player.currentPosition)
                 else -> fail(STOPPED, canRetry = true)
@@ -521,6 +525,7 @@ class PlayerModel(
 
         /** The part of the measured speed that a stream may use. */
         const val SAFE_SHARE = 0.65
+        const val SMALL_SHARE = 0.35
 
         /** Where to start when the speed is not known. */
         const val UNKNOWN_START = 2_500_000
