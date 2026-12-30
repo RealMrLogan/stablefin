@@ -22,17 +22,16 @@ post "Library/VirtualFolders?name=Movies&collectionType=movies&refreshLibrary=tr
 sleep 60
 ask "Items?recursive=true&includeItemTypes=Movie&fields=Trickplay,Chapters" -H "$AT" | head -c 1500; echo
 echo 1000000000 > /tmp/rate
-python3 proxy.py > out/proxy.txt 2>&1 &
+python3 proxy.py >> out/proxy.txt 2>&1 &
 . ./lib.sh
 set -e
-adb shell wm size 1080x2400; adb shell wm density 420
 adb install app.apk
 P=$app
 start_times(){ adb shell cmd package compile -f -m $1 $P; for i in $(seq 12); do adb shell am force-stop $P; sleep 1.5; adb shell am start -W -n $P/.MainActivity | sed -n 's/TotalTime: //p'; done | sort -n | tr '\n' ' '; echo " start with $1"; }
 adb logcat -c
 open_app
 type_into "Server address" "http://10.0.2.2:8097"; type_into Username check; type_into Password check; tap "Sign in"
-wait_for Library >/dev/null; sleep 5; tap Library; tap "Zqtest .2026." ; sleep 3
+wait_for Library >/dev/null; sleep 5; adb shell wm density; adb shell wm size; adb shell wm size 1080x2400; adb shell wm density 420; sleep 4; adb shell am force-stop $app; open_app; sleep 5; shot 00-home; tap Library; tap "Zqtest .2026." ; sleep 3
 shot(){ adb exec-out screencap -p > /tmp/s.png; python3 -c "
 from PIL import Image
 im=Image.open('/tmp/s.png').convert('RGB'); im.thumbnail((1200,1200)); im.save('out/$1.jpg',quality=80)"; }
