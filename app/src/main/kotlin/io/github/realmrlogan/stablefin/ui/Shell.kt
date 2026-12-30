@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 
 /** Navigation on the side where there is width to spare and at the bottom otherwise. Full-screen pages pass no tab. */
 @Composable
-fun Shell(tab: Tab?, online: Boolean, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
+fun Shell(tab: Tab?, online: Boolean, onTab: (Tab) -> Unit, signInExpired: Boolean = false, content: @Composable () -> Unit) {
     val window = currentWindow()
     val hideNavigation = remember { mutableStateOf(false) }
     val latest by rememberUpdatedState(content)
@@ -54,7 +54,7 @@ fun Shell(tab: Tab?, online: Boolean, onTab: (Tab) -> Unit, content: @Composable
     CompositionLocalProvider(LocalHideNavigation provides hideNavigation) {
         if (window.sideNavigation) {
             Row(Modifier.fillMaxSize()) {
-                if (tab != null) Rail(tab, online, onTab, slim = window.isShort)
+                if (tab != null) Rail(tab, online, signInExpired, onTab, slim = window.isShort)
                 Box(Modifier.weight(1f).fillMaxHeight()) { page() }
             }
         } else {
@@ -72,7 +72,7 @@ fun Shell(tab: Tab?, online: Boolean, onTab: (Tab) -> Unit, content: @Composable
 }
 
 @Composable
-private fun Rail(tab: Tab, online: Boolean, onTab: (Tab) -> Unit, slim: Boolean) {
+private fun Rail(tab: Tab, online: Boolean, signInExpired: Boolean, onTab: (Tab) -> Unit, slim: Boolean) {
     if (slim) {
         Column(
             Modifier.background(Tide.Hull).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
@@ -93,7 +93,7 @@ private fun Rail(tab: Tab, online: Boolean, onTab: (Tab) -> Unit, slim: Boolean)
         Tab.entries.forEach { TabItem(it, it == tab, onTab, Modifier.width(88.dp)) }
         Spacer(Modifier.weight(1f))
         Icon(if (online) Icons.Server else Icons.Offline, null, Modifier.size(24.dp), tint = if (online) Tide.Harbor else Tide.Foam)
-        Words(if (online) "Connected" else "Offline", Type.Small, color = if (online) Tide.Mist else Tide.Foam)
+        Words(if (online) "Connected" else if (signInExpired) "Signed out" else "Offline", Type.Small, color = if (online) Tide.Mist else Tide.Foam)
     }
 }
 

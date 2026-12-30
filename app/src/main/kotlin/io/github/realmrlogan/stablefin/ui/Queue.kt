@@ -71,9 +71,10 @@ fun Queue(state: QueueState, actions: QueueActions) {
         if (running != null) item(key = "running") { Running(running, state.showTags, actions, ask) }
         items(state.queue.filter { it !== running }, key = { it.download.itemId }) { row ->
             val isNext = row === state.queue.firstOrNull { it.download.state == DownloadState.Queued }
+            val problem = Format.problem(row.download)
             val turn = when {
                 !isNext -> "Waiting"
-                row.download.error != null -> row.download.error
+                problem != null -> problem
                 running == null && state.rules.wifiOnly && !state.onWifi -> "Waiting for Wi-Fi"
                 else -> "Next in queue"
             }
@@ -183,7 +184,7 @@ private fun QueueRow(row: DownloadWithItem, turn: String, isNext: Boolean, tags:
             when (download.state) {
                 DownloadState.Failed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MarkBadge(Mark.Problem, size = 22.dp)
-                    Words("${download.error ?: "Download failed"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = lines + 1)
+                    Words("${Format.problem(download) ?: "Download failed"}. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Flare, maxLines = lines + 1)
                 }
                 DownloadState.Paused -> Words("Paused. ${Format.size(download.bytes)} downloaded, $size", Type.Body, color = Tide.Mist, maxLines = lines)
                 else -> Words("$turn. ${size.replaceFirstChar(Char::uppercase)}", Type.Body, color = Tide.Mist, maxLines = lines)

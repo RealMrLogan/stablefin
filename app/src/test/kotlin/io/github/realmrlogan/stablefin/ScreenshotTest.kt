@@ -53,7 +53,7 @@ abstract class Screens(private val shape: String) {
 
     protected fun shoot(name: String, tab: Tab? = null, online: Boolean = true, content: @Composable () -> Unit) {
         rule.setContent {
-            StablefinTheme { Box(Modifier.fillMaxSize().background(Tide.Deep)) { Shell(tab, online, {}, content) } }
+            StablefinTheme { Box(Modifier.fillMaxSize().background(Tide.Deep)) { Shell(tab, online, {}, content = content) } }
         }
         rule.onRoot().captureRoboImage("build/outputs/screens/$shape$name.png")
     }
@@ -100,6 +100,12 @@ abstract class Screens(private val shape: String) {
     private val home = homeState(finished, emptyMap(), false)
 
     @Test fun signIn() = shoot("SignIn") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}) }
+
+    @Test fun signInAgain() = shoot("SignInAgain") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}, renewing = true) }
+
+    @Test fun homeWithExpiredSignIn() = shoot("Expired", Tab.Home, false) {
+        HomeContent(home.copy(signInExpired = true), QueueState(queue, emptyMap(), Settings()), HomeSection.Downloaded, {}, HomeActions(), QueueActions(), null)
+    }
 
     @Test fun home() = shoot("Main", Tab.Home, false) { homePage() }
 

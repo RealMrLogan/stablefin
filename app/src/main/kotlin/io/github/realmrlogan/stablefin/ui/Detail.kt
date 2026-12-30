@@ -215,7 +215,7 @@ private fun DownloadLine(download: DownloadEntity) {
         Words(
             when (download.state) {
                 DownloadState.Done -> "${download.qualityLabel}, ${Format.size(download.bytes)} on ${Format.place(download)}"
-                DownloadState.Failed -> download.error ?: "Download failed"
+                DownloadState.Failed -> Format.problem(download) ?: "Download failed"
                 DownloadState.Paused -> "Paused at ${(download.fraction * 100).toInt()}%"
                 DownloadState.Queued -> "Waiting to download, ${Format.expected(download)}"
                 DownloadState.Running -> "${(download.fraction * 100).toInt()}% downloaded, ${Format.expected(download)}"

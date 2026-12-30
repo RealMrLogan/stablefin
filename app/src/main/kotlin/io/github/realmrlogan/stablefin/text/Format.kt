@@ -4,6 +4,7 @@ import android.content.res.Resources
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadProblem
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
 import java.util.Locale
@@ -68,6 +69,24 @@ object Format {
         listOfNotNull(year?.toString(), if (ticks > 0) duration(ticks) else null).joinToString(", ")
 
     fun timeLeft(item: Poster): String = "${duration((item.runtimeTicks - item.positionTicks).coerceAtLeast(0))} left"
+
+    /** Why a download waits or failed, or null if nothing is wrong. */
+    fun problem(download: DownloadEntity): String? {
+        val storage = if (download.onCard) "microSD card" else "$thisDevice storage"
+        return when (DownloadProblem.of(download.error)) {
+            DownloadProblem.ServerAway -> "Waiting for the server"
+            DownloadProblem.StorageAway -> "Waiting for the $storage"
+            DownloadProblem.SignInExpired -> "Sign in again to continue"
+            DownloadProblem.NoAnswer -> "The server did not respond"
+            DownloadProblem.NoSpace -> "Not enough space"
+            DownloadProblem.StorageRefused -> "Cannot save to the $storage"
+            DownloadProblem.SourceChanged -> "The video changed on the server"
+            DownloadProblem.ConversionRefused -> "The server could not convert this video"
+            DownloadProblem.NotAllowed -> "Your account does not have download permission"
+            DownloadProblem.Gone -> "The video is no longer on the server"
+            null -> download.error
+        }
+    }
 
     fun place(download: DownloadEntity) = if (download.onCard) "microSD" else "$thisDevice storage"
 

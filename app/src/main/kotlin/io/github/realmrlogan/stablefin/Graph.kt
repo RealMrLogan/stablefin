@@ -37,6 +37,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -100,6 +101,8 @@ class Graph(private val app: Application) {
         app.getSystemService<ConnectivityManager>()?.let { connection.watch(it, ::refresh) }
         scope.launch(Dispatchers.IO) { crashes.load() }
         scope.launch { if (client.value != null) downloads.start() }
+        // After a sign-in, also one that replaces an expired one.
+        scope.launch { client.drop(1).collect { if (it != null) refresh() } }
         scope.launch { for (request in refreshes) catchUp() }
         // The first question to the system about its decoders is slow, so ask before a page needs the answer.
         scope.launch { DeviceDecoders.limits() }

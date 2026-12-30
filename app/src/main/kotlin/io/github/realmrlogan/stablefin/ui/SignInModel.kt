@@ -15,16 +15,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
-data class SignInState(val busy: Boolean = false, val error: String? = null, val code: String? = null)
+data class SignInState(val busy: Boolean = false, val error: String? = null, val code: String? = null, val done: Boolean = false)
 
 class SignInModel(
     private val settings: SettingsStore,
     private val clientFor: (server: String) -> JellyfinClient,
-    private val onSignedIn: () -> Unit,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SignInState())
     val state: StateFlow<SignInState> = _state
     val server: String get() = settings.lastServer
+
+    /** Whether this replaces an expired sign-in. The downloads and the watch progress here belong to that account. */
+    val renewing: Boolean = settings.session.value != null
     private var job: Job? = null
 
     fun signIn(server: String, username: String, password: String) = attempt(server) { client ->
@@ -55,8 +57,13 @@ class SignInModel(
         job = viewModelScope.launch {
             try {
                 val result = block(clientFor(url.toString()))
+                val before = settings.session.value
+                if (before != null && before.userId != result.user.id) {
+                    _state.value = SignInState(error = "This is a different account. To use it, sign out under Settings first.")
+                    return@launch
+                }
                 settings.signIn(Session(url.toString(), result.user.id, result.accessToken))
-                onSignedIn()
+                _state.value = SignInState(done = true)
             } catch (e: HttpException) {
                 _state.value = SignInState(
                     error = when {
