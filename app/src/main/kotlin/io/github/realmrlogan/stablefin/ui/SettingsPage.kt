@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.realmrlogan.stablefin.BuildConfig
-import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.limits
