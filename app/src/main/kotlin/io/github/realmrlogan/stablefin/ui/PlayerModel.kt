@@ -56,6 +56,7 @@ import io.github.realmrlogan.stablefin.stream.streamQualities
 import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -142,6 +143,7 @@ class PlayerModel(
     private val sources = DefaultMediaSourceFactory(kept).setLoadErrorHandlingPolicy(PatientLoads())
 
     private val loading = PausableLoading()
+    private val screen = CompletableDeferred<Unit>()
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(sources)
@@ -192,9 +194,18 @@ class PlayerModel(
         download = downloads.finished(id)
         _state.update { it.copy(title = item.fullTitle, local = download != null) }
         player.playWhenReady = true
+        withTimeoutOrNull(SCREEN_MS) { screen.await() }
         val start = item.positionTicks / TICKS_PER_MS
         val saved = download
         if (saved == null) startStream(start) else localMedia(saved)?.let { play(null, it, start) }
+    }
+
+    /**
+     * The place for the video is there, and a phone has turned. The turn replaces the surface, and a decoder that has
+     * just started may not survive that well: the one of the Android 15 emulator then shows a black picture every 16.
+     */
+    fun screenReady() {
+        screen.complete(Unit)
     }
 
     /** Chapters and preview pictures may arrive from the server after playback starts. */
@@ -522,6 +533,9 @@ class PlayerModel(
     private companion object {
         const val TAG = "PlayerModel"
         const val SAVE_EVERY_MS = 10_000L
+
+        /** Longest wait for the screen. A phone does not turn in a small window. */
+        const val SCREEN_MS = 1_500L
 
         /** Longest wait for the first piece of another stream, before it starts without. */
         const val PREPARE_MS = 25_000L

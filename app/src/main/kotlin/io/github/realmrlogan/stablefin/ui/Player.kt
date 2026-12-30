@@ -2,6 +2,8 @@ package io.github.realmrlogan.stablefin.ui
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
@@ -84,6 +86,17 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
                         setOnClickListener { overlay.tap() }
                     }
                     this.player = player
+                    (videoSurfaceView as SurfaceView).holder.addCallback(
+                        object : SurfaceHolder.Callback {
+                            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                                if (thisDevice != "phone" || this@apply.width > this@apply.height) model.screenReady()
+                            }
+
+                            override fun surfaceCreated(holder: SurfaceHolder) = Unit
+
+                            override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+                        },
+                    )
                 }
             },
             update = { it.resizeMode = if (touch.zoomed) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT },
