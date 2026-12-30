@@ -3,14 +3,14 @@ on: {push: {branches: [ci-flash]}}
 permissions: {contents: read}
 jobs:
   try:
-    strategy: {fail-fast: false, matrix: {apk: [old, new]}}
+    strategy: {fail-fast: false, matrix: {apk: [old, new], api: [30, 35]}}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: (.github/scripts/start-jellyfin.sh > jf.txt 2>&1; echo done >> jf.txt) & .github/scripts/start-emulator.sh; wait
+      - run: sed -i "s/android-30/android-${{ matrix.api }}/" .github/scripts/start-emulator.sh; (.github/scripts/start-jellyfin.sh > jf.txt 2>&1; echo done >> jf.txt) & .github/scripts/start-emulator.sh; wait
       - shell: bash
         run: |
           (which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)) > /dev/null 2>&1; pip install -q --break-system-packages numpy
-          timeout 480 ./scenario.sh ${{ matrix.apk }} > s.txt 2>&1 || true
-          echo "::notice::$( (cat out/*.txt; echo ----; cat log1.txt) | cut -c1-420 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
+          timeout 330 ./scenario.sh ${{ matrix.apk }} > s.txt 2>&1 || true
+          echo "::notice::${{ matrix.api }} $( (tail -3 s.txt; cat out/*.txt; echo ----; cat log1.txt) | cut -c1-420 | sed 's/%/%25/g' | head -40 | awk '{printf "%s%%0A",$0}')"
