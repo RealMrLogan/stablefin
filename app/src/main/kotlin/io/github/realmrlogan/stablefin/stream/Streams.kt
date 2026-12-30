@@ -37,6 +37,8 @@ class Stream(val media: MediaItem, val qualities: List<StreamQuality>, val auto:
     internal val first: Conversion? get() = conversions.getOrNull(auto?.chosen ?: 0)
 }
 
+class Piece(val url: HttpUrl, val startMs: Long, val endMs: Long)
+
 /** Asks the server for streams. */
 class Streams(private val client: () -> JellyfinClient?) {
     private fun connected() = client() ?: throw IOException("Not signed in")
@@ -75,19 +77,18 @@ class Streams(private val client: () -> JellyfinClient?) {
         return Stream(media, qualities, auto, conversions)
     }
 
-    /** Makes the server convert the piece at [positionMs] now, so that a change of quality needs no pause. */
-    suspend fun warmUp(stream: Stream, positionMs: Long) {
-        val playlist = stream.first?.playlist ?: return
-        withTimeoutOrNull(WARM_UP_MS) {
-            val client = connected()
-            var end = 0.0
-            val piece = HlsPlaylist.segments(client.text(playlist), playlist).firstOrNull {
-                end += it.seconds
-                end * 1_000 > positionMs
-            } ?: return@withTimeoutOrNull
-            client.stream(piece.url, patient = true) { it.body.source().request(1) }
+    /** The pieces of what [stream] plays first, by their start in milliseconds. */
+    suspend fun pieces(stream: Stream): List<Piece> {
+        val playlist = stream.first?.playlist ?: return emptyList()
+        var endMs = 0L
+        return HlsPlaylist.segments(connected().text(playlist), playlist).map {
+            val startMs = endMs
+            endMs += (it.seconds * 1_000).toLong()
+            Piece(it.url, startMs, endMs)
         }
     }
+
+    suspend fun load(piece: Piece): ByteArray = connected().stream(piece.url, patient = true) { it.body.bytes() }
 
     suspend fun stop(sessions: List<String>) {
         val client = client() ?: return
@@ -104,6 +105,5 @@ class Streams(private val client: () -> JellyfinClient?) {
     private companion object {
         const val TAG = "Streams"
         const val MEASURE_MS = 3_000L
-        const val WARM_UP_MS = 10_000L
     }
 }

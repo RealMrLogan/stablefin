@@ -75,6 +75,8 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
                 PlayerView(context).apply {
                     useController = false
                     keepScreenOn = true
+                    // A still picture is better than a black one while another stream starts.
+                    setKeepContentOnPlayerReset(true)
                     if (model.gestures) {
                         touch.onTap = overlay::tap
                         setOnTouchListener(PlayerGestures(context, touch))

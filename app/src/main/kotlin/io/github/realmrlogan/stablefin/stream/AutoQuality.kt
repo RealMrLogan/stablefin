@@ -26,6 +26,9 @@ class AutoQuality(private val bitrates: List<Int>, start: Int, private val now: 
     private val speeds = ArrayDeque<Double>()
     private var changedAt = now()
     private var fresh = true
+
+    /** When the piece that loads now last lost its connection, or null if it has not. */
+    private var interruptedAt: Long? = null
     private val blockedUntil = LongArray(bitrates.size)
     private val failures = IntArray(bitrates.size)
 
@@ -34,7 +37,17 @@ class AutoQuality(private val bitrates: List<Int>, start: Int, private val now: 
         fresh = true
     }
 
+    /** The connection went away. That says nothing about the speed of the server or of the next connection. */
+    fun interrupted() {
+        interruptedAt = now()
+        fresh = true
+    }
+
     fun loaded(bitrate: Int, mediaMs: Long, loadMs: Long) {
+        if (interruptedAt != null) {
+            interruptedAt = null
+            return
+        }
         if (bitrate != bitrates[chosen] || mediaMs <= 0) return
         val speed = mediaMs.toDouble() / loadMs.coerceAtLeast(1)
         val wasFresh = fresh
@@ -56,7 +69,8 @@ class AutoQuality(private val bitrates: List<Int>, start: Int, private val now: 
     }
 
     /** Whether to drop the piece that is loading now, because playback would stop before it is here. */
-    fun givesUp(loadingMs: Long, loadedBytes: Long, mediaMs: Long, bufferedMs: Long): Boolean {
+    fun givesUp(sinceMs: Long, loadedBytes: Long, mediaMs: Long, bufferedMs: Long): Boolean {
+        val loadingMs = minOf(sinceMs, interruptedAt?.let { now() - it } ?: sinceMs)
         if (chosen == bitrates.lastIndex || bufferedMs > TIGHT_MS || loadingMs < if (fresh) 10_000 else 3_000) return false
         val expected = bitrates[chosen].toDouble() * mediaMs / 8_000
         val wholeMs = if (loadedBytes > 0) loadingMs * maxOf(expected / loadedBytes, 1.0) else loadingMs * 4.0

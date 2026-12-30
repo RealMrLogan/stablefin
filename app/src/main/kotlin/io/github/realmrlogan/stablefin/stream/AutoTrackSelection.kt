@@ -52,7 +52,7 @@ class AutoTrackSelection(group: TrackGroup, tracks: IntArray, private val auto: 
             loadingSince = now
         }
         return loadingChunk is MediaChunk && auto.givesUp(
-            loadingMs = now - loadingSince,
+            sinceMs = now - loadingSince,
             loadedBytes = loadingChunk.bytesLoaded(),
             mediaMs = (loadingChunk.endTimeUs - loadingChunk.startTimeUs) / 1_000,
             bufferedMs = (loadingChunk.startTimeUs - playbackPositionUs) / 1_000,

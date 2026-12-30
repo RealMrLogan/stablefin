@@ -85,6 +85,18 @@ class AutoQualityTest {
     }
 
     @Test
+    fun `a lost connection does not lower the quality`() {
+        val auto = auto(4_000_000)
+        auto.play(1, 1_000)
+        time += 60_000
+        auto.interrupted()
+        time += 2_000
+        assertFalse("It has only just started again", auto.givesUp(62_000, 0, 10_000, 0))
+        assertEquals(4_000_000, auto.play(1, 65_000, bufferedMs = 0).last())
+        assertEquals("The next slow piece counts", 900_000, auto.play(2, 40_000, bufferedMs = 5_000).last())
+    }
+
+    @Test
     fun `notices an original file that loads too slowly`() {
         val slow = SlowStream()
         assertFalse((0..20).any { slow.isTooSlow(50_000, playing = true, stalled = false, complete = false) })

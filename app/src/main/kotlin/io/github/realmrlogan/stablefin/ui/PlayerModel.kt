@@ -42,8 +42,10 @@ import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.audioTracks
 import io.github.realmrlogan.stablefin.download.defaultAudio
 import io.github.realmrlogan.stablefin.stream.AutoTrackSelection
+import io.github.realmrlogan.stablefin.stream.KeptPieces
 import io.github.realmrlogan.stablefin.stream.LoadTimes
 import io.github.realmrlogan.stablefin.stream.PatientLoads
+import io.github.realmrlogan.stablefin.stream.PausableLoading
 import io.github.realmrlogan.stablefin.stream.SlowStream
 import io.github.realmrlogan.stablefin.stream.Stream
 import io.github.realmrlogan.stablefin.stream.StreamQuality
@@ -66,6 +68,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 
 /** One entry in a menu of the player: a sound track, a subtitle or a quality. */
@@ -130,18 +133,22 @@ class PlayerModel(
     private var reconnects = 0
 
     private val network = DefaultBandwidthMeter.getSingletonInstance(context)
-    private val sources = DefaultMediaSourceFactory(
+    private val kept = KeptPieces(
         DefaultDataSource.Factory(
             context,
             OkHttpDataSource.Factory(http)
                 .setDefaultRequestProperties(connection.client.value?.let { mapOf("Authorization" to it.authorizationHeader) }.orEmpty()),
         ),
-    ).setLoadErrorHandlingPolicy(PatientLoads())
+    )
+    private val sources = DefaultMediaSourceFactory(kept).setLoadErrorHandlingPolicy(PatientLoads())
+
+    private val loading = PausableLoading()
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(sources)
         .setTrackSelector(DefaultTrackSelector(context, AutoTrackSelection.Factory { stream?.auto }))
         .setBandwidthMeter(network)
+        .setLoadControl(loading)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             true,
@@ -282,23 +289,41 @@ class PlayerModel(
 
     // region Changing the stream
 
-    /** Goes on from the same position in another stream. The old one plays until the server has the new one ready. */
+    /**
+     * Goes on from the same position in another stream. The old one plays until enough of the new one is here. A
+     * change that nobody asked for happens [quietly], and as late as possible.
+     */
     private fun change(quietly: Boolean = false, then: () -> Unit = {}, open: suspend () -> Stream) {
         changing?.cancel()
         changing = viewModelScope.launch {
             var next: Stream? = null
             try {
                 next = open()
-                streams.warmUp(next, player.currentPosition + 1_000)
+                loading.paused = quietly
+                kept.pieces = withTimeoutOrNull(PREPARE_MS) { prepare(next, if (quietly) player.bufferedPosition else player.currentPosition + 3_000) }.orEmpty()
                 play(next, next.media, player.currentPosition)
                 then()
             } catch (e: IOException) {
                 Log.i(TAG, "No other stream: $e")
                 if (!quietly) _state.update { it.copy(notice = "Cannot change this now. Check the network connection.") }
             } finally {
+                loading.paused = false
                 if (next != null && stream !== next) stop(next.sessions)
             }
         }
+    }
+
+    /** Loads the piece of [next] at [fromMs], and waits until playback gets there. */
+    private suspend fun prepare(next: Stream, fromMs: Long): Map<String, ByteArray> {
+        val found = mutableMapOf<String, ByteArray>()
+        for (piece in streams.pieces(next).filter { it.endMs > fromMs }) {
+            // Playback may have passed the piece while it loaded. Then the next one is needed too.
+            if (piece.endMs < player.currentPosition + 2_000) continue
+            found[piece.url.toString()] = streams.load(piece)
+            while (player.isPlaying && player.currentPosition < piece.startMs) delay(50)
+            if (!player.isPlaying || player.currentPosition < piece.endMs - 2_000) break
+        }
+        return found
     }
 
     private fun choose(quality: StreamQuality?) {
@@ -488,6 +513,9 @@ class PlayerModel(
     private companion object {
         const val TAG = "PlayerModel"
         const val SAVE_EVERY_MS = 10_000L
+
+        /** Longest wait for the first piece of another stream, before it starts without. */
+        const val PREPARE_MS = 25_000L
         const val CANNOT_START = "Cannot start streaming. Check the network connection."
         const val STOPPED = "Streaming stopped. Check the network connection."
 
