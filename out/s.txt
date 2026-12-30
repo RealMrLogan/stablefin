@@ -1,0 +1,19 @@
+Performing Streamed Install
+Success
+Found: field:Server address
+Found: field:Username
+Found: field:Password
+Found: Sign in
+Found: Library
+Found: Library
+Found: Test Pattern
+Found: Download
+Found: last:Download
+Found: (Play|Resume)
+Found: (Play|Resume)
+/sdcard/local-hidden.mp4: 1 file pulled, 0 skipped. 0.8 MB/s (123707 bytes in 0.142s)
+out/local-hidden.mp4 6 frames; mean median 102.3 min 102.2 max 102.3
+ odd frames 0 []
+/sdcard/local-panel.mp4: 1 file pulled, 0 skipped. 26.6 MB/s (91565 bytes in 0.003s)
+out/local-panel.mp4 4 frames; mean median 83.3 min 83.2 max 83.3
+ odd frames 0 []

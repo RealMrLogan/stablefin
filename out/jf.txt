@@ -1,0 +1,39 @@
+Unable to find image 'jellyfin/jellyfin:12.4' locally
+12.4: Pulling from jellyfin/jellyfin
+f2be67225471: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+e4f64296b96e: Pulling fs layer
+2ad4c3afb22d: Pulling fs layer
+5ec2bdefc613: Pulling fs layer
+eb04fc9266f4: Pulling fs layer
+da8ad6b41798: Pulling fs layer
+00d1feae788f: Pulling fs layer
+526fffcbc249: Pulling fs layer
+0a41bce6ef14: Pulling fs layer
+4f4fb700ef54: Already exists
+00d1feae788f: Download complete
+eb04fc9266f4: Download complete
+f2be67225471: Download complete
+0a41bce6ef14: Download complete
+e4f64296b96e: Download complete
+da8ad6b41798: Download complete
+526fffcbc249: Download complete
+5ec2bdefc613: Download complete
+f2be67225471: Pull complete
+0a41bce6ef14: Pull complete
+2ad4c3afb22d: Download complete
+526fffcbc249: Pull complete
+4f4fb700ef54: Pull complete
+2ad4c3afb22d: Pull complete
+5ec2bdefc613: Pull complete
+00d1feae788f: Pull complete
+eb04fc9266f4: Pull complete
+da8ad6b41798: Pull complete
+e4f64296b96e: Pull complete
+Digest: sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+Status: Downloaded newer image for jellyfin/jellyfin:12.4
+curl: (52) Empty reply from server
+curl: (22) The requested URL returned error: 503
+curl: (22) The requested URL returned error: 503
+Jellyfin is ready.
+done

@@ -1,0 +1,500 @@
+12-30 20:21:02.644  3043  4278 D CCodecConfig: no c2 equivalents for csd-1
+12-30 20:21:02.644  3043  4278 D CCodecConfig: no c2 equivalents for native-window
+12-30 20:21:02.644  3043  4278 D CCodecConfig: no c2 equivalents for native-window-generation
+12-30 20:21:02.644  3043  4278 D CCodecConfig: no c2 equivalents for flags
+12-30 20:21:02.660  3043  4278 D CCodecConfig: config failed => CORRUPTED
+12-30 20:21:02.663  3043  4278 D CCodecConfig: c2 config diff is   c2::u32 default.color.range = 2
+12-30 20:21:02.663  3043  4278 D CCodecConfig:   c2::u32 raw.max-size.height = 720
+12-30 20:21:02.663  3043  4278 D CCodecConfig:   c2::u32 raw.max-size.width = 1280
+12-30 20:21:02.663  3043  4278 D CCodecConfig:   c2::u32 raw.size.height = 720
+12-30 20:21:02.663  3043  4278 D CCodecConfig:   c2::u32 raw.size.width = 1280
+12-30 20:21:02.667  3043  4278 W Codec2Client: query -- param skipped: index = 1107298332.
+12-30 20:21:02.668  3043  4278 D CCodec  : client requested max input size 691200, which is smaller than what component recommended (6291456); overriding with component recommendation.
+12-30 20:21:02.668  3043  4278 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+12-30 20:21:02.668  3043  4278 D CCodec  : encoding statistics level = 0
+12-30 20:21:02.668  3043  4278 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t height = 720
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t level = 65536
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t max-input-size = 6291456
+12-30 20:21:02.668  3043  4278 D CCodec  :   string mime = "video/avc"
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t profile = 65536
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t width = 1280
+12-30 20:21:02.668  3043  4278 D CCodec  :   Rect crop(0, 0, 1279, 719)
+12-30 20:21:02.668  3043  4278 D CCodec  : }
+12-30 20:21:02.668  3043  4278 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t android._color-format = 2135033992
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t android._video-scaling = 1
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t rotation-degrees = 0
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t color-standard = 1
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t color-range = 2
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t color-transfer = 3
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t sar-height = 1
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t sar-width = 1
+12-30 20:21:02.668  3043  4278 D CCodec  :   Rect crop(0, 0, 1279, 719)
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t width = 1280
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t height = 720
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t max-height = 720
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t max-width = 1280
+12-30 20:21:02.668  3043  4278 D CCodec  :   string mime = "video/raw"
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t android._dataspace = 260
+12-30 20:21:02.668  3043  4278 D CCodec  :   int32_t color-format = 2130708361
+12-30 20:21:02.668  3043  4278 D CCodec  : }
+12-30 20:21:02.668  3043  4278 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-30 20:21:02.671  3043  4269 D MediaCodec: keep callback message for reclaim
+12-30 20:21:02.672  3043  4278 W Codec2Client: query -- param skipped: index = 1342179345.
+12-30 20:21:02.672  3043  4278 W Codec2Client: query -- param skipped: index = 2415921170.
+12-30 20:21:02.672  3043  4278 W Codec2Client: query -- param skipped: index = 1610614798.
+12-30 20:21:02.676  3043  3048 W logan.stablefin: Missing inline cache for void androidx.activity.ComponentActivity$$ExternalSyntheticLambda10.run()
+12-30 20:21:02.688  3043  4278 W Codec2Client: query -- param skipped: index = 2684356609.
+12-30 20:21:02.697  3043  4278 D CCodecBufferChannel: [c2.goldfish.h264.decoder#497] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-30 20:21:02.717  3043  4278 D CCodecBufferChannel: [c2.goldfish.h264.decoder#497] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-30 20:21:02.721  3043  4278 I CCodecBufferChannel: [c2.goldfish.h264.decoder#497] Created output block pool with allocatorID 18 => poolID 17 - OK
+12-30 20:21:02.864     0     0 I servicemanager: Caller(pid=376,uid=1013,sid=u:r:mediacodec:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-30 20:21:02.721  3043  4278 D CCodecBufferChannel: [c2.goldfish.h264.decoder#497] Configured output block pool ids 17 => OK
+12-30 20:21:02.722  3043  4278 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+12-30 20:21:02.726  3043  4278 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+12-30 20:21:02.726  3043  4278 D Codec2Client: setOutputSurface -- generation=3116033 consumer usage=0x900
+12-30 20:21:02.780  3043  4278 D Codec2Client: Surface configure completed
+12-30 20:21:02.834   376  4283 D android.hardware.media.c2@1.0-service-goldfish: isMinigbmFromProperty:codecs: minigbm query prop value is: ranchu
+12-30 20:21:02.834   376  4283 D android.hardware.media.c2@1.0-service-goldfish: isMinigbmFromProperty:codecs: Is not using minigbm, in goldfish mode.
+12-30 20:21:02.849  3043  4269 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type audio
+12-30 20:21:02.887  3043  4286 D CCodec  : allocate(c2.android.aac.decoder)
+12-30 20:21:02.919  3043  4286 I CCodec  : setting up 'default' as default (vendor) store
+12-30 20:21:03.099   555   585 W Looper  : Slow dispatch took 845ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:03.100   555   585 I Choreographer: Skipped 50 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:03.556  3043  4286 I CCodec  : Created component [c2.android.aac.decoder]
+12-30 20:21:03.577  3043  4286 D CCodecConfig: read media type: audio/mp4a-latm
+12-30 20:21:03.638   918   927 W ndroid.systemui: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~W2faHiQOGpKJgElIS7GK_A==/io.github.realmrlogan.stablefin-5Zxje67-uNvQHvohM9jeCA==/base.apk' with 1 weak references
+12-30 20:21:04.151  3043  4286 I CCodecConfig: query failed after returning 21 values (BAD_INDEX)
+12-30 20:21:04.152  3043  4286 D CCodecConfig: c2 config diff is Dict {
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 coded.aac-packaging.value = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 coded.pl.level = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 coded.pl.profile = 8192
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::i32 coding.drc.album-mode.value = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::float coding.drc.attenuation-factor.value = 1
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::float coding.drc.boost-factor.value = 1
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::i32 coding.drc.compression-mode.value = 3
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::i32 coding.drc.effect-type.value = 3
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::float coding.drc.encoded-level.value = 0.25
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::float coding.drc.reference-level.value = -16
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 8192
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   string input.media-type.value = "audio/mp4a-latm"
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 output.delay.value = 2
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::float output.drc.output-loudness.value = 0.25
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 output.large-frame.max-size = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 output.large-frame.threshold-size = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   string output.media-type.value = "audio/raw"
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 raw.channel-count.value = 1
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 raw.channel-mask.value = 0
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 raw.max-channel-count.value = 8
+12-30 20:21:04.152  3043  4286 D CCodecConfig:   c2::u32 raw.sample-rate.value = 44100
+12-30 20:21:04.152  3043  4286 D CCodecConfig: }
+12-30 20:21:04.169  3043  4286 I MediaCodec: MediaCodec will operate in async mode
+12-30 20:21:04.170  3043  4286 D CCodec  : [c2.android.aac.decoder] buffers are bound to CCodec for this session
+12-30 20:21:04.170  3043  4286 D CCodecConfig: no c2 equivalents for log-session-id
+12-30 20:21:04.170  3043  4286 D CCodecConfig: no c2 equivalents for importance
+12-30 20:21:04.170  3043  4286 D CCodecConfig: no c2 equivalents for flags
+12-30 20:21:04.213  3043  4286 W Codec2Client: query -- param skipped: index = 1107298332.
+12-30 20:21:04.213  3043  4286 D CCodec  : encoding statistics level = 0
+12-30 20:21:04.213  3043  4286 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-album-mode = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-boost-level = 127
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-cut-level = 127
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-effect-type = 3
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-encoded-target-level = -1
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-max-output-channel_count = 8
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-target-ref-level = 64
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t bitrate = 64000
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t channel-count = 1
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t channel-mask = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t level = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t max-input-size = 8192
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t max-output-channel-count = 8
+12-30 20:21:04.213  3043  4286 D CCodec  :   string mime = "audio/mp4a-latm"
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t profile = 2
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t sample-rate = 44100
+12-30 20:21:04.213  3043  4286 D CCodec  : }
+12-30 20:21:04.213  3043  4286 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-album-mode = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-boost-level = 127
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-cut-level = 127
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-effect-type = 3
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-drc-output-loudness = -1
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-encoded-target-level = -1
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-max-output-channel_count = 8
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t aac-target-ref-level = 64
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t buffer-batch-max-output-size = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t buffer-batch-threshold-output-size = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t channel-count = 1
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t channel-mask = 0
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t max-output-channel-count = 8
+12-30 20:21:04.213  3043  4286 D CCodec  :   string mime = "audio/raw"
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t sample-rate = 44100
+12-30 20:21:04.213  3043  4286 D CCodec  :   int32_t android._config-pcm-encoding = 2
+12-30 20:21:04.213  3043  4286 D CCodec  : }
+12-30 20:21:04.214  3043  4286 I CCodecConfig: query failed after returning 21 values (BAD_INDEX)
+12-30 20:21:04.220  3043  4269 D MediaCodec: keep callback message for reclaim
+12-30 20:21:04.310  3043  4286 W Codec2Client: query -- param skipped: index = 1342179345.
+12-30 20:21:04.310  3043  4286 W Codec2Client: query -- param skipped: index = 2415921170.
+12-30 20:21:04.310  3043  4286 W Codec2Client: query -- param skipped: index = 1610614798.
+12-30 20:21:04.342  3043  4286 D CCodecBufferChannel: [c2.android.aac.decoder#788] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+12-30 20:21:04.414  3043  4286 I CCodecBufferChannel: [c2.android.aac.decoder#788] Created output block pool with allocatorID 16 => poolID 36 - OK
+12-30 20:21:04.414  3043  4286 D CCodecBufferChannel: [c2.android.aac.decoder#788] Configured output block pool ids 36 => OK
+12-30 20:21:04.422   512  1000 E Codec2-ComponentInterface: We have a failed config
+12-30 20:21:04.712  3043  4278 D CCodecConfig: c2 config diff is   c2::u32 raw.crop.height = 720
+12-30 20:21:04.712  3043  4278 D CCodecConfig:   c2::u32 raw.crop.left = 0
+12-30 20:21:04.712  3043  4278 D CCodecConfig:   c2::u32 raw.crop.top = 0
+12-30 20:21:04.712  3043  4278 D CCodecConfig:   c2::u32 raw.crop.width = 1280
+12-30 20:21:04.931  3043  4286 D CCodecConfig: c2 config diff is   c2::u32 raw.channel-mask.value = 4
+12-30 20:21:04.934  3043  4286 D CCodecBuffers: [c2.android.aac.decoder#788:Output[N]] popFromStashAndRegister: at 1000000000000us, output format changed to AMessage(what = 0x00000000) = {
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-drc-album-mode = 0
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-drc-boost-level = 127
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-drc-cut-level = 127
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-drc-effect-type = 3
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-drc-output-loudness = -1
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-encoded-target-level = -1
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-max-output-channel_count = 8
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t aac-target-ref-level = 64
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t buffer-batch-max-output-size = 0
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t buffer-batch-threshold-output-size = 0
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t channel-count = 1
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t channel-mask = 4
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t max-output-channel-count = 8
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   string mime = "audio/raw"
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t sample-rate = 44100
+12-30 20:21:04.934  3043  4286 D CCodecBuffers:   int32_t android._config-pcm-encoding = 2
+12-30 20:21:04.934  3043  4286 D CCodecBuffers: }
+12-30 20:21:05.290  3043  3049 I logan.stablefin: Background concurrent mark compact GC freed 3216KB AllocSpace bytes, 6(276KB) LOS objects, 49% free, 8260KB/16MB, paused 205us,2.087ms total 354.118ms
+12-30 20:21:05.833  3043  3043 I Choreographer: Skipped 67 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:06.601   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 30.000002, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:06.705   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:07.218   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:07.347  3043  4277 D CCodecConfig: no recognized params in: Dict {
+12-30 20:21:07.347  3043  4277 D CCodecConfig:   c2::float algo.rate.value = 24
+12-30 20:21:07.347  3043  4277 D CCodecConfig:   c2::float ctrl.operating-rate.value = 24
+12-30 20:21:07.347  3043  4277 D CCodecConfig: }
+12-30 20:21:08.191   555   585 W Looper  : Slow dispatch took 5091ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:08.191   555   585 I Choreographer: Skipped 304 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:08.623   428   503 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=2000 => granted (2511 us)
+12-30 20:21:08.749  4319  4319 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-30 20:21:08.763  4319  4329 D CCodec  : allocate(c2.android.avc.encoder)
+12-30 20:21:08.764  4319  4329 I Codec2Client: Available Codec2 services: "default" "software"
+12-30 20:21:08.767  4319  4329 I CCodec  : setting up 'default' as default (vendor) store
+12-30 20:21:08.774   555   585 W Looper  : Slow dispatch took 583ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:08.826   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--004) for field values of struct #Param::CoreIndex(F-12004)
+12-30 20:21:08.826   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--1812) for field values of struct #Param::CoreIndex(F-11812)
+12-30 20:21:08.827   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--004) for field values of struct #Param::CoreIndex(F-12004)
+12-30 20:21:08.827   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--1812) for field values of struct #Param::CoreIndex(F-11812)
+12-30 20:21:09.012  4319  4329 I CCodec  : Created component [c2.android.avc.encoder]
+12-30 20:21:09.012  4319  4329 D CCodecConfig: read media type: video/avc
+12-30 20:21:09.021  4319  4329 D CCodecConfig: ignoring local param raw.color (0xc2001809) as it is already supported
+12-30 20:21:09.022  4319  4329 I CCodecConfig: query failed after returning 13 values (BAD_INDEX)
+12-30 20:21:09.022  4319  4329 D CCodecConfig: c2 config diff is Dict {
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 algo.bitrate-mode.value = 3
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::i32 coded.average-qp.value = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::float coded.frame-rate.value = 1
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.picture-type.value = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.pl.level = 20492
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.vui.color.range = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coding.intra-refresh.mode = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::float coding.intra-refresh.period = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 coding.request-sync-frame.value = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::i64 coding.sync-frame-interval.value = 1000000
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   string input.media-type.value = "video/raw"
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   string output.media-type.value = "video/avc"
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.color.range = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.size.height = 16
+12-30 20:21:09.022  4319  4329 D CCodecConfig:   c2::u32 raw.size.width = 16
+12-30 20:21:09.022  4319  4329 D CCodecConfig: }
+12-30 20:21:09.067   555   585 I Choreographer: Skipped 52 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:12.132  3043  3043 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@1@io.github.realmrlogan.stablefin>
+12-30 20:21:14.555   555   585 W Looper  : Slow dispatch took 5488ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:14.555   555   585 I Choreographer: Skipped 328 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:14.882   555   585 W Looper  : Slow dispatch took 271ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:15.111   555   585 W Looper  : Slow dispatch took 229ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:15.756  4319  4319 D CodecSeeding: Seed: codec c2.android.avc.encoder, mediatype video/avc, overrideable 1
+12-30 20:21:15.756  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp,0)
+12-30 20:21:15.756  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp-1080p,1.90)
+12-30 20:21:15.756  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp-720p,2.25)
+12-30 20:21:15.756  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp-540p,2.65)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp-480p,3.00)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-bpp-320x240,0)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-qpmax,-1)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-qpmax-1080p,45)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-qpmax-720p,43)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-qpmax-540p,42)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-target-qpmax-480p,38)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-bitrate-phaseout,1.75)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setTuningValue(vq-boost-missing-qp,0.20)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setFeatureValue(intra-refresh,0)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setFeatureValue(qp-bounds,0)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setFeatureValue(_vq_eligible.device,1)
+12-30 20:21:15.757  4319  4319 D CodecProperties: setFeatureValue(_quality.target,1)
+12-30 20:21:15.757  4319  4319 D CodecSeeding: Seed: codec c2.android.avc.encoder, mediatype video/avc, overrideable 0
+12-30 20:21:15.757  4319  4319 D MediaCodec: shapeMediaFormat: deltas(1): AMessage(what = 0x00000000) = {
+12-30 20:21:15.757  4319  4319 D MediaCodec:     int32_t android._encoding-quality-level = 0
+12-30 20:21:15.757  4319  4319 D MediaCodec:   }
+12-30 20:21:15.757  4319  4329 D CCodec  : [c2.android.avc.encoder] buffers are bound to CCodec for this session
+12-30 20:21:15.757  4319  4329 D CCodecConfig: no c2 equivalents for color-format
+12-30 20:21:15.757  4319  4329 D CCodecConfig: no c2 equivalents for max-bframes
+12-30 20:21:15.757  4319  4329 D CCodecConfig: no c2 equivalents for flags
+12-30 20:21:15.757  4319  4329 D CCodecConfig: no c2 equivalents for encoder
+12-30 20:21:15.757  4319  4329 D CCodecConfig: c2 config diff is   c2::u32 coded.bitrate.value = 8000000
+12-30 20:21:15.757  4319  4329 D CCodecConfig:   c2::float coded.frame-rate.value = 60
+12-30 20:21:15.757  4319  4329 D CCodecConfig:   c2::i64 coding.sync-frame-interval.value = 10000000
+12-30 20:21:15.757  4319  4329 D CCodecConfig:   c2::u32 raw.size.height = 1080
+12-30 20:21:15.757  4319  4329 D CCodecConfig:   c2::u32 raw.size.width = 2400
+12-30 20:21:15.758  4319  4329 D CCodec  : encoding statistics level = 0
+12-30 20:21:15.758  4319  4329 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-30 20:21:15.758  4319  4329 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-standard = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-range = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-transfer = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t height = 1080
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   string mime = "video/raw"
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t width = 2400
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t android._dataspace = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t using-sw-read-often = 1
+12-30 20:21:15.758  4319  4329 D CCodec  :   int64_t android._C2MemoryUsage = 1
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-format = 2130708361
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t android._color-format = 2130708361
+12-30 20:21:15.758  4319  4329 D CCodec  : }
+12-30 20:21:15.758  4319  4329 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t bitrate = 8000000
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t bitrate-mode = 1
+12-30 20:21:15.758  4319  4329 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-standard = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-range = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t color-transfer = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t height = 1080
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t level = 4096
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t max-bitrate = 8000000
+12-30 20:21:15.758  4319  4329 D CCodec  :   string mime = "video/avc"
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t profile = 65536
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:15.758  4319  4329 D CCodec  :   int32_t width = 2400
+12-30 20:21:15.758  4319  4329 D CCodec  : }
+12-30 20:21:15.758  4319  4329 I CCodecConfig: query failed after returning 14 values (BAD_INDEX)
+12-30 20:21:15.758  4319  4329 D CCodecConfig: c2 config diff is   c2::u32 coded.pl.level = 20494
+12-30 20:21:15.759  4319  4329 D CCodec  : hidl based PersistentSurface created
+12-30 20:21:15.761  4319  4329 D CCodec  : input format changed to AMessage(what = 0x00000000) = {
+12-30 20:21:15.761  4319  4329 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t color-standard = 1
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t color-range = 2
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t color-transfer = 3
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t height = 1080
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:15.761  4319  4329 D CCodec  :   string mime = "video/raw"
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t width = 2400
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t android._dataspace = 260
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t using-sw-read-often = 1
+12-30 20:21:15.761  4319  4329 D CCodec  :   int64_t android._C2MemoryUsage = 1
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t color-format = 2130708361
+12-30 20:21:15.761  4319  4329 D CCodec  :   int32_t android._color-format = 2130708361
+12-30 20:21:15.761  4319  4329 D CCodec  : }
+12-30 20:21:15.762  4319  4329 D CCodec  : ISConfig not changed
+12-30 20:21:15.762  4319  4329 W Codec2Client: query -- param skipped: index = 1342179345.
+12-30 20:21:15.762  4319  4329 W Codec2Client: query -- param skipped: index = 2415921170.
+12-30 20:21:15.762  4319  4329 D CCodecBufferChannel: [c2.android.avc.encoder#73] Using basic input block pool with poolID 1 => got 1 - OK (0)
+12-30 20:21:15.763  4319  4329 I CCodecBufferChannel: [c2.android.avc.encoder#73] Created output block pool with allocatorID 16 => poolID 37 - OK
+12-30 20:21:15.763  4319  4329 D CCodecBufferChannel: [c2.android.avc.encoder#73] Configured output block pool ids 37 => OK
+12-30 20:21:15.774   428   441 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=2000 pid=4319
+12-30 20:21:15.774   428   441 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=2000 => denied (9347 us)
+12-30 20:21:16.184     0     0 I servicemanager: Caller(pid=512,uid=1046,sid=u:r:mediaswcodec:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-30 20:21:17.453  4319  4329 D CCodecConfig: c2 config diff is   Buffer coded.init-data.value = {
+12-30 20:21:17.453  4319  4329 D CCodecConfig:     00000000:  00 00 00 01 67 42 c0 32  8d 68 02 58 08 9f 96 42  ....gB.2.h.X...B
+12-30 20:21:17.453  4319  4329 D CCodecConfig:     00000010:  02 02 02 0f 08 84 6a 00  00 00 01 68 ce 01 a8 35  ......j....h...5
+12-30 20:21:17.453  4319  4329 D CCodecConfig:     00000020:  c8                                                .
+12-30 20:21:17.453  4319  4329 D CCodecConfig:   }
+12-30 20:21:17.879   555  4326 E ActivityManager:   6.5% 428/surfaceflinger: 0.4% user + 6% kernel / faults: 77 minor 17 major
+12-30 20:21:17.879   555  4326 E ActivityManager:   5.8% 3043/io.github.realmrlogan.stablefin: 3.1% user + 2.6% kernel / faults: 1139 minor
+12-30 20:21:17.879   555  4326 E ActivityManager:   3% 512/media.swcodec: 2.1% user + 0.9% kernel / faults: 14253 minor 106 major
+12-30 20:21:17.879   555  4326 E ActivityManager:   16% 512/media.swcodec: 10% user + 6.2% kernel / faults: 14107 minor 67 major
+12-30 20:21:17.879   555  4326 E ActivityManager:   8.7% 428/surfaceflinger: 1.2% user + 7.4% kernel / faults: 6 minor
+12-30 20:21:17.879   555  4326 E ActivityManager:   2.4% 3043/io.github.realmrlogan.stablefin: 1.2% user + 1.2% kernel / faults: 170 minor
+12-30 20:21:17.879   555  4326 E ActivityManager:     1.2% 4286/MediaCodec_loop: 1.2% user + 0% kernel
+12-30 20:21:18.265   555  4326 E ActivityManager:   6.5% 428/surfaceflinger: 0.4% user + 6% kernel / faults: 77 minor 17 major
+12-30 20:21:18.265   555  4326 E ActivityManager:   5.8% 3043/io.github.realmrlogan.stablefin: 3.1% user + 2.6% kernel / faults: 1139 minor
+12-30 20:21:18.265   555  4326 E ActivityManager:   3% 512/media.swcodec: 2.1% user + 0.9% kernel / faults: 14253 minor 106 major
+12-30 20:21:20.383   555  1929 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[Application Not Responding: system]#4) as ready
+12-30 20:21:20.401   555  1929 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[Application Not Responding: system]#5) as ready
+12-30 20:21:20.701   555   585 W Looper  : Slow dispatch took 1700ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:20.719   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:20.747   555   585 I Choreographer: Skipped 104 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:21.188   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:21.511   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:22.214  3043  4269 W logan.stablefin: Long monitor contention with owner binder:3043_2 (3054) at void android.hardware.display.DisplayManagerGlobal.handleDisplayEvent(int, int, boolean)(DisplayManagerGlobal.java:516) waiters=0 in void android.hardware.display.DisplayManagerGlobal.registerDisplayListener(android.hardware.display.DisplayManager$DisplayListener, java.util.concurrent.Executor, long, java.lang.String) for 703ms
+12-30 20:21:22.357   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:22.414   555   588 I Choreographer: Skipped 47 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:23.668   555   585 W Looper  : Slow dispatch took 2718ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:23.668   555   585 I Choreographer: Skipped 162 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:24.423   555   585 W Looper  : Slow dispatch took 732ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:24.423   555   585 I Choreographer: Skipped 43 frames!  The application may be doing too much work on its main thread.
+12-30 20:21:24.594   555   585 W Looper  : Slow delivery took 729ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:24.595   555   585 W Looper  : Slow dispatch took 172ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:25.004   555   585 W Looper  : Slow dispatch took 409ms android.ui h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@5c0879e m=0
+12-30 20:21:25.319   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:25.365   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:28.876  4319  4327 D CCodecBufferChannel: [c2.android.avc.encoder#73] MediaCodec discarded an unknown buffer
+12-30 20:21:29.798   555   578 W system_server: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~W2faHiQOGpKJgElIS7GK_A==/io.github.realmrlogan.stablefin-5Zxje67-uNvQHvohM9jeCA==/base.apk' with 1 weak references
+12-30 20:21:33.571  4491  4491 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-30 20:21:33.577  4491  4501 D CCodec  : allocate(c2.android.avc.encoder)
+12-30 20:21:33.579  4491  4501 I Codec2Client: Available Codec2 services: "default" "software"
+12-30 20:21:33.580  4491  4501 I CCodec  : setting up 'default' as default (vendor) store
+12-30 20:21:33.585   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--004) for field values of struct #Param::CoreIndex(F-12004)
+12-30 20:21:33.585   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--1812) for field values of struct #Param::CoreIndex(F-11812)
+12-30 20:21:33.585   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--004) for field values of struct #Param::CoreIndex(F-12004)
+12-30 20:21:33.585   512   533 I mediaswcodec: missing struct descriptor #Param::CoreIndex(--1812) for field values of struct #Param::CoreIndex(F-11812)
+12-30 20:21:33.586  4491  4501 I CCodec  : Created component [c2.android.avc.encoder]
+12-30 20:21:33.586  4491  4501 D CCodecConfig: read media type: video/avc
+12-30 20:21:33.588  4491  4501 D CCodecConfig: ignoring local param raw.color (0xc2001809) as it is already supported
+12-30 20:21:33.588  4491  4501 I CCodecConfig: query failed after returning 13 values (BAD_INDEX)
+12-30 20:21:33.588  4491  4501 D CCodecConfig: c2 config diff is Dict {
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 algo.bitrate-mode.value = 3
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::i32 coded.average-qp.value = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::float coded.frame-rate.value = 1
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.picture-type.value = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.pl.level = 20492
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.vui.color.range = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coding.intra-refresh.mode = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::float coding.intra-refresh.period = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 coding.request-sync-frame.value = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::i64 coding.sync-frame-interval.value = 1000000
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   string input.media-type.value = "video/raw"
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   string output.media-type.value = "video/avc"
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.color.range = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.size.height = 16
+12-30 20:21:33.588  4491  4501 D CCodecConfig:   c2::u32 raw.size.width = 16
+12-30 20:21:33.588  4491  4501 D CCodecConfig: }
+12-30 20:21:33.597  4491  4491 D CodecSeeding: Seed: codec c2.android.avc.encoder, mediatype video/avc, overrideable 1
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp,0)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp-1080p,1.90)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp-720p,2.25)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp-540p,2.65)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp-480p,3.00)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-bpp-320x240,0)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-qpmax,-1)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-qpmax-1080p,45)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-qpmax-720p,43)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-qpmax-540p,42)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-target-qpmax-480p,38)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-bitrate-phaseout,1.75)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setTuningValue(vq-boost-missing-qp,0.20)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setFeatureValue(intra-refresh,0)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setFeatureValue(qp-bounds,0)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setFeatureValue(_vq_eligible.device,1)
+12-30 20:21:33.597  4491  4491 D CodecProperties: setFeatureValue(_quality.target,1)
+12-30 20:21:33.597  4491  4491 D CodecSeeding: Seed: codec c2.android.avc.encoder, mediatype video/avc, overrideable 0
+12-30 20:21:33.597  4491  4491 D MediaCodec: shapeMediaFormat: deltas(1): AMessage(what = 0x00000000) = {
+12-30 20:21:33.597  4491  4491 D MediaCodec:     int32_t android._encoding-quality-level = 0
+12-30 20:21:33.597  4491  4491 D MediaCodec:   }
+12-30 20:21:33.597  4491  4501 D CCodec  : [c2.android.avc.encoder] buffers are bound to CCodec for this session
+12-30 20:21:33.597  4491  4501 D CCodecConfig: no c2 equivalents for color-format
+12-30 20:21:33.597  4491  4501 D CCodecConfig: no c2 equivalents for max-bframes
+12-30 20:21:33.597  4491  4501 D CCodecConfig: no c2 equivalents for flags
+12-30 20:21:33.597  4491  4501 D CCodecConfig: no c2 equivalents for encoder
+12-30 20:21:33.598  4491  4501 D CCodecConfig: c2 config diff is   c2::u32 coded.bitrate.value = 8000000
+12-30 20:21:33.598  4491  4501 D CCodecConfig:   c2::float coded.frame-rate.value = 60
+12-30 20:21:33.598  4491  4501 D CCodecConfig:   c2::i64 coding.sync-frame-interval.value = 10000000
+12-30 20:21:33.598  4491  4501 D CCodecConfig:   c2::u32 raw.size.height = 1080
+12-30 20:21:33.598  4491  4501 D CCodecConfig:   c2::u32 raw.size.width = 2400
+12-30 20:21:33.598  4491  4501 D CCodec  : encoding statistics level = 0
+12-30 20:21:33.598  4491  4501 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-30 20:21:33.598  4491  4501 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-standard = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-range = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-transfer = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t height = 1080
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   string mime = "video/raw"
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t width = 2400
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t android._dataspace = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t using-sw-read-often = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   int64_t android._C2MemoryUsage = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-format = 2130708361
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t android._color-format = 2130708361
+12-30 20:21:33.598  4491  4501 D CCodec  : }
+12-30 20:21:33.598  4491  4501 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t bitrate = 8000000
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t bitrate-mode = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-standard = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-range = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-transfer = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t height = 1080
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t level = 4096
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t max-bitrate = 8000000
+12-30 20:21:33.598  4491  4501 D CCodec  :   string mime = "video/avc"
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t profile = 65536
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t width = 2400
+12-30 20:21:33.598  4491  4501 D CCodec  : }
+12-30 20:21:33.598  4491  4501 I CCodecConfig: query failed after returning 14 values (BAD_INDEX)
+12-30 20:21:33.598  4491  4501 D CCodecConfig: c2 config diff is   c2::u32 coded.pl.level = 20494
+12-30 20:21:33.598  4491  4501 D CCodec  : hidl based PersistentSurface created
+12-30 20:21:33.598  4491  4501 D CCodec  : input format changed to AMessage(what = 0x00000000) = {
+12-30 20:21:33.598  4491  4501 D CCodec  :   Rect crop(0, 0, 2399, 1079)
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-standard = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-range = 2
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-transfer = 3
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t frame-rate = 60
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t height = 1080
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t intra-refresh-period = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   string mime = "video/raw"
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t video-qp-average = 0
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t width = 2400
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t android._dataspace = 260
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t using-sw-read-often = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   int64_t android._C2MemoryUsage = 1
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t color-format = 2130708361
+12-30 20:21:33.598  4491  4501 D CCodec  :   int32_t android._color-format = 2130708361
+12-30 20:21:33.598  4491  4501 D CCodec  : }
+12-30 20:21:33.598  4491  4501 D CCodec  : ISConfig not changed
+12-30 20:21:33.601  4491  4501 W Codec2Client: query -- param skipped: index = 1342179345.
+12-30 20:21:33.601  4491  4501 W Codec2Client: query -- param skipped: index = 2415921170.
+12-30 20:21:33.601  4491  4501 D CCodecBufferChannel: [c2.android.avc.encoder#586] Using basic input block pool with poolID 1 => got 1 - OK (0)
+12-30 20:21:33.602  4491  4501 I CCodecBufferChannel: [c2.android.avc.encoder#586] Created output block pool with allocatorID 16 => poolID 38 - OK
+12-30 20:21:33.602  4491  4501 D CCodecBufferChannel: [c2.android.avc.encoder#586] Configured output block pool ids 38 => OK
+12-30 20:21:37.118  4491  4501 D CCodecConfig: c2 config diff is   Buffer coded.init-data.value = {
+12-30 20:21:37.118  4491  4501 D CCodecConfig:     00000000:  00 00 00 01 67 42 c0 32  8d 68 02 58 08 9f 96 42  ....gB.2.h.X...B
+12-30 20:21:37.118  4491  4501 D CCodecConfig:     00000010:  02 02 02 0f 08 84 6a 00  00 00 01 68 ce 01 a8 35  ......j....h...5
+12-30 20:21:37.118  4491  4501 D CCodecConfig:     00000020:  c8                                                .
+12-30 20:21:37.118  4491  4501 D CCodecConfig:   }
+12-30 20:21:39.041   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:39.641  3043  4303 W logan.stablefin: Long monitor contention with owner ExoPlayer:Playback (4269) at void androidx.media3.exoplayer.mediacodec.AsynchronousMediaCodecAdapter.useBuffer(androidx.media3.common.util.ThrowingRunnable)(r8-map-id-7ef2909b945e057e3f5363560404e5962466c4e04f624c96dcec5e6ea315ec93:17) waiters=0 in void androidx.media3.exoplayer.mediacodec.AsynchronousMediaCodecCallback.onInputBufferAvailable(android.media.MediaCodec, int) for 107ms
+12-30 20:21:40.555   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:43.398   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:43.789   555   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-30 20:21:46.886  4575  4575 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-30 20:21:47.643  3043  3049 I logan.stablefin: Background concurrent mark compact GC freed 2450KB AllocSpace bytes, 3(48KB) LOS objects, 49% free, 13MB/26MB, paused 293us,44.136ms total 654.021ms

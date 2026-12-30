@@ -1,0 +1,19 @@
+	GameFrameRateOverrides=
+FrameRateOverrides=
+    setFrameRate=
+        (uid, frameRate)={10209, 60.00 Hz}
+	Refresh Rate Map:
+  Layer [172] Background for SurfaceView[io.github.realmrlogan.stablefin/io.github.realmrlogan.stablefin.MainActivity]#172
+  Layer [171] SurfaceView[io.github.realmrlogan.stablefin/io.github.realmrlogan.stablefin.MainActivity](BLAST)#171
+ │  │  │     │  │              ├─ (Relative) Background for SurfaceView[io.github[...]lmrlogan.stablefin.MainActivity]#172 parent=170
+ │  │  │     │  │              ├─ (Relative) SurfaceView[io.github.realmrlogan.st[...]lmrlogan.stablefin.MainActivity]#170 parent=166
+ │  │  │     │  │              │  └─ SurfaceView[io.github.realmrlogan.st[...]n.stablefin.MainActivity](BLAST)#171 requestedFrameRate: {24.00 Hz FrameRateCompatibility::ExactOrMultiple FrameRateCategory::Default}
+ SurfaceView[io.github.realmrlogan.st[...]n.stablefin.MainActivity](BLAST)#171
+    frameRateOverrideConfig=Enabled
+  - Output Layer 0x7a6f04a4ded0(SurfaceView[io.github.realmrlogan.stablefin/io.github.realmrlogan.stablefin.MainActivity](BLAST)#171)
+EGL_ANDROID_front_buffer_auto_refresh EGL_ANDROID_get_native_client_buffer EGL_ANDROID_presentation_time EGL_EXT_surface_CTA861_3_metadata EGL_EXT_surface_SMPTE2086_metadata EGL_KHR_get_all_proc_addresses EGL_KHR_swap_buffers_with_damage EGL_ANDROID_get_frame_timestamps EGL_ANDROID_image_native_buffer EGL_ANDROID_native_fence_sync EGL_ANDROID_recordable EGL_KHR_create_context EGL_KHR_fence_sync EGL_KHR_gl_texture_2D_image EGL_KHR_image EGL_KHR_image_base 
+  peak-refresh-rate         : 60.00 Hz
+refresh_rate_overlay_on_external_display: false
+use_known_refresh_rate_for_fps_consistency: false
+idle_screen_refresh_rate_timeout: true
+latch_unsignaled_with_auto_refresh_changed: true
