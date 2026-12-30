@@ -3,7 +3,7 @@
 set -euo pipefail
 
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-image="system-images;android-35;default;x86_64"
+image="system-images;android-30;default;x86_64"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 
@@ -16,7 +16,7 @@ echo no | "$tools/avdmanager" create avd --force --name fire --package "$image"
 config="$ANDROID_AVD_HOME/fire.avd/config.ini"
 sed -i -E '/^(hw\.lcd\.|skin\.|disk\.dataPartition)/d' "$config"
 # The screen of a Fire HD 10.
-printf '%s\n' hw.lcd.width=540 hw.lcd.height=1200 hw.lcd.density=210 disk.dataPartition.size=6G >> "$config"
+printf '%s\n' hw.lcd.width=1080 hw.lcd.height=2400 hw.lcd.density=420 disk.dataPartition.size=6G >> "$config"
 
 nohup "$ANDROID_HOME/emulator/emulator" -avd fire -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &

@@ -13,4 +13,4 @@ jobs:
         run: |
           (which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)) > /dev/null 2>&1; pip install -q --break-system-packages numpy
           timeout 480 ./scenario.sh ${{ matrix.apk }} > s.txt 2>&1 || true
-          echo "::notice::$( (tail -4 s.txt; echo ----; cat out/*.txt) | cut -c1-420 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
+          echo "::notice::$( (cat out/*.txt; echo ----; cat log1.txt) | cut -c1-420 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
