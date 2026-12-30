@@ -24,8 +24,6 @@ enum class PlayerKind(val label: String) {
 
 @Serializable
 data class Settings(
-    /** The usual size, in megabytes for each hour of video. */
-    val megabytesPerHour: Int = 1000,
     /** Null keeps the track the server marks as default. */
     val audioLanguage: String? = null,
     /** Null means no subtitles. */

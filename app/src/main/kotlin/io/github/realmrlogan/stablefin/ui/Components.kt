@@ -132,7 +132,7 @@ fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, modi
 
 /** Two or three choices side by side. */
 @Composable
-fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, stretch: Boolean = false) {
+fun Segments(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, stretch: Boolean = false) {
     Row(modifier.clip(RoundedCornerShape(9.dp)).background(Tide.Hull).padding(3.dp).selectableGroup()) {
         options.forEachIndexed { index, label ->
             val on = index == selected

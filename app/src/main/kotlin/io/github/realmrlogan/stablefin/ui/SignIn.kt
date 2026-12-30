@@ -112,13 +112,19 @@ fun AppTextField(
     type: KeyboardType,
     onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value,
         onChange,
         modifier.semanticsLabel(description),
-        textStyle = Type.Row,
         singleLine = true,
+        textStyle = Type.Row,
+        placeholder = placeholder?.let { { Words(it, Type.Row, color = Tide.Mist, maxLines = 1) } },
+        leadingIcon = leading,
+        trailingIcon = trailing,
         shape = RoundedCornerShape(Tide.ControlRadius),
         keyboardOptions = KeyboardOptions(
             keyboardType = type,

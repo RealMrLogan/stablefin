@@ -40,10 +40,8 @@ import io.github.realmrlogan.stablefin.data.PlayerKind
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.download.Limits
 import io.github.realmrlogan.stablefin.download.limits
-import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 import io.github.realmrlogan.stablefin.update.UpdateState
-import java.util.Locale
 
 enum class SettingsSection(val label: String) { Downloads("Downloads"), Playback("Playback"), Account("Server and account"), About("About") }
 
@@ -67,7 +65,6 @@ data class SettingsFacts(
     val reserves: List<Int> get() = listOf(1, 2, 5, 10).filter { it == 1 || it * 4_000_000_000L <= storageBytes }
 }
 
-private val sizes = listOf(300, 500, 750, 1000, 1500, 2000, 3000, 4000)
 private val languages = listOf(null, "eng", "spa", "fre", "ger", "ita", "jpn", "kor", "por", "chi", "rus", "ara", "hin")
 
 /** The list of sections and the open one side by side where there is room, and one after the other elsewhere. */
@@ -143,15 +140,6 @@ private fun SectionRow(section: SettingsSection, on: Boolean, onClick: () -> Uni
 @Composable
 private fun DownloadRules(rules: Settings, facts: SettingsFacts, onChange: ((Settings) -> Settings) -> Unit) {
     Heading("Download defaults")
-    Setting("File size", "Maximum ${Format.size(rules.megabytesPerHour * 2_000_000L)} for a 2-hour movie") {
-        Picker(
-            (sizes + rules.megabytesPerHour).distinct().sorted(),
-            rules.megabytesPerHour,
-            { "%.1f GB per hour".format(Locale.ROOT, it / 1000.0) },
-            { size -> onChange { it.copy(megabytesPerHour = size) } },
-            spoken = "File size",
-        )
-    }
     Setting("Resolution") {
         Picker(facts.limits.resolutions, facts.limits.keep(rules.keepResolution), ::resolutionLabel, { keep -> onChange { it.copy(keepResolution = keep) } }, spoken = "Resolution")
     }

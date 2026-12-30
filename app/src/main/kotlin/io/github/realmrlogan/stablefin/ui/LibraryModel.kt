@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,7 +37,14 @@ data class LibraryFilter(
     val selected: Set<String>? = null,
 )
 
-data class LibraryState(val filter: LibraryFilter, val cells: List<PosterCell>, val syncing: Boolean, val isEmpty: Boolean)
+data class LibraryState(
+    val filter: LibraryFilter,
+    val cells: List<PosterCell>,
+    val syncing: Boolean,
+    val isEmpty: Boolean,
+    /** Search results come from the whole library, so they are neither only movies nor only shows. */
+    val searching: Boolean = false,
+)
 
 class LibraryModel(
     private val library: Library,
@@ -46,17 +54,30 @@ class LibraryModel(
     private val appScope: CoroutineScope,
     val refresh: () -> Unit,
 ) : ViewModel() {
+    /** What to search for. Blank shows the whole library. */
+    val search = MutableStateFlow("")
     private val filter = MutableStateFlow(LibraryFilter())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val posters = filter.map { it.shows }.distinctUntilChanged()
+    private val videos = filter.map { it.shows }.distinctUntilChanged()
         .flatMapLatest { if (it) library.shows() else library.movies() }
 
-    val state: StateFlow<LibraryState?> = combine(posters, downloads.marks(), filter, library.syncing) { all, marks, filter, syncing ->
-        LibraryState(filter, libraryCells(all, marks, filter), syncing, all.isEmpty())
+    /** Null while there is nothing to search for. Searches the copy on the tablet, so it also works offline. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val found = search.mapLatest { if (it.isBlank()) null else library.search(it) }
+
+    val state: StateFlow<LibraryState?> = combine(videos, found, downloads.marks(), filter, library.syncing) { all, found, marks, filter, syncing ->
+        val cells = if (found == null) libraryCells(all, marks, filter) else libraryCells(found, marks, LibraryFilter())
+        LibraryState(filter, cells, syncing, all.isEmpty(), searching = found != null)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun change(edit: (LibraryFilter) -> LibraryFilter) = filter.update(edit)
+
+    /** A search ends the selection, because its results can be shows. */
+    fun search(text: String) {
+        search.value = text
+        change { it.copy(selected = null) }
+    }
 
     fun toggle(id: String) = change { it.copy(selected = it.selected?.let { chosen -> if (id in chosen) chosen - id else chosen + id }) }
 

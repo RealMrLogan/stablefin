@@ -14,10 +14,7 @@ sealed interface Destination : NavKey {
     data object Library : Destination
 
     @Serializable
-    data class Downloads(val section: DownloadsSection = DownloadsSection.Queue) : Destination
-
-    @Serializable
-    data object Search : Destination
+    data object Storage : Destination
 
     @Serializable
     data class Settings(val section: SettingsSection? = null) : Destination
@@ -41,8 +38,6 @@ sealed interface Destination : NavKey {
 enum class Tab(val root: Destination, val label: String, val icon: () -> ImageVector) {
     Home(Destination.Home, "Home", { Icons.Home }),
     Library(Destination.Library, "Library", { Icons.Library }),
-    Downloads(Destination.Downloads(), "Downloads", { Icons.Download }),
-    Search(Destination.Search, "Search", { Icons.Search }),
     Settings(Destination.Settings(), "Settings", { Icons.Settings }),
 }
 

@@ -1,7 +1,6 @@
 package io.github.realmrlogan.stablefin
 
 import io.github.realmrlogan.stablefin.ui.Destination
-import io.github.realmrlogan.stablefin.ui.DownloadsSection
 import io.github.realmrlogan.stablefin.ui.Navigator
 import io.github.realmrlogan.stablefin.ui.SettingsSection
 import io.github.realmrlogan.stablefin.ui.Tab
@@ -11,7 +10,6 @@ import org.junit.Test
 class NavigatorTest {
     private val navigator = Navigator(Tab.entries.associateWith { mutableListOf(it.root) }, mutableListOf(Tab.Home))
     private val movie = Destination.Movie("m")
-    private val finished = Destination.Downloads(DownloadsSection.Downloaded)
     private val rules = Destination.Settings(SettingsSection.Downloads)
 
     private fun shows(tab: Tab, page: Destination = tab.root) = assertEquals(tab to page, navigator.tab to navigator.page)
@@ -21,10 +19,10 @@ class NavigatorTest {
         val ways = listOf<Navigator.() -> Unit>(
             {},
             { open(movie) },
-            { follow(Tab.Downloads, finished) },
+            { open(Destination.Storage) },
             { follow(Tab.Settings, rules) },
             { follow(Tab.Library) },
-            { open(movie); follow(Tab.Downloads, finished); follow(Tab.Settings, rules) },
+            { open(movie); follow(Tab.Library); follow(Tab.Settings, rules) },
         )
         for (from in Tab.entries) for (way in ways) for (to in Tab.entries) {
             navigator.select(from)
@@ -41,19 +39,19 @@ class NavigatorTest {
     fun `a tab keeps its page while another one is open`() {
         navigator.select(Tab.Library)
         navigator.open(movie)
-        navigator.select(Tab.Search)
-        shows(Tab.Search)
+        navigator.select(Tab.Settings)
+        shows(Tab.Settings)
         navigator.select(Tab.Library)
         shows(Tab.Library, movie)
     }
 
     @Test
     fun `back returns to the page with the link`() {
-        navigator.follow(Tab.Downloads, finished)
+        navigator.follow(Tab.Library)
         navigator.follow(Tab.Settings, rules)
         shows(Tab.Settings, rules)
         navigator.back()
-        shows(Tab.Downloads, finished)
+        shows(Tab.Library)
         navigator.back()
         shows(Tab.Home)
         navigator.back()
@@ -62,11 +60,11 @@ class NavigatorTest {
 
     @Test
     fun `back leaves a page, then a tab`() {
-        navigator.select(Tab.Search)
+        navigator.select(Tab.Settings)
         navigator.open(movie)
         navigator.open(movie)
         navigator.back()
-        shows(Tab.Search)
+        shows(Tab.Settings)
         navigator.back()
         shows(Tab.Home)
     }

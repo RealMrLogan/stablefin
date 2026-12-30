@@ -13,14 +13,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
-        super.onCreate(savedInstanceState)
+        // An update can remove pages, so what another version saved is of no use.
+        super.onCreate(savedInstanceState?.takeIf { it.getInt(VERSION) == BuildConfig.VERSION_CODE })
         val graph = (application as StablefinApp).graph
         setContent { StablefinTheme { AppRoot(graph) } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(VERSION, BuildConfig.VERSION_CODE)
     }
 
     override fun onStart() {
         super.onStart()
         val graph = (application as StablefinApp).graph
         graph.scope.launch { graph.updates.checkSometimes() }
+    }
+
+    private companion object {
+        const val VERSION = "version"
     }
 }

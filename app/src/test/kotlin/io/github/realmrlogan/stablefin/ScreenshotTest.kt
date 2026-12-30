@@ -100,9 +100,9 @@ abstract class Screens(private val shape: String) {
 
     @Test fun signIn() = shoot("SignIn") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}) }
 
-    @Test fun home() = shoot("Main", Tab.Home, false) { HomeContent(home, {}, {}, {}) }
+    @Test fun home() = shoot("Main", Tab.Home, false) { homePage() }
 
-    @Test fun homeWithUpdate() = shoot("Update", Tab.Home) { HomeContent(home, {}, {}, {}, "0.4.0") }
+    @Test fun homeWithUpdate() = shoot("Update", Tab.Home) { homePage(newVersion = "0.4.0") }
 
     @Test fun about() = shoot("About", Tab.Settings) {
         SettingsContent(Settings(), facts, SettingsSection.About, {}, {}, {}, UpdateState.Ready("0.4.0"))
@@ -111,7 +111,7 @@ abstract class Screens(private val shape: String) {
     @Test fun library() = shoot("Library", Tab.Library) {
         val marks = listOf(Mark.OnTablet, Mark.Downloading(0.6f), null, Mark.Problem, Mark.PartOfShow(4, 6), null, null)
         val cells = List(30) { PosterCell("$it", "Movie number $it", "${1950 + it}", null, mark = marks[it % marks.size]) }
-        LibraryContent(LibraryState(LibraryFilter(unwatched = true), cells, false, false), {}, {}, {})
+        LibraryContent(LibraryState(LibraryFilter(unwatched = true), cells, false, false), "", {}, {}, {}, {})
     }
 
     @Test fun detail() = shoot("Detail", Tab.Library) {
@@ -149,14 +149,16 @@ abstract class Screens(private val shape: String) {
         download(poster("Carnival of Souls", 1962), DownloadState.Failed, 1.3, 0f, "The server stopped responding"),
     )
 
-    @Test fun queue() = shoot("Queue", Tab.Downloads) {
-        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), DownloadsSection.Queue, {}, QueueActions())
-    }
+    @Test fun queue() = shoot("Queue", Tab.Home) { homePage(HomeSection.Queued) }
 
-    @Test fun storage() = shoot("Storage", Tab.Downloads, content = storagePage)
+    @Composable
+    private fun homePage(section: HomeSection = HomeSection.Downloaded, newVersion: String? = null) =
+        HomeContent(home, QueueState(queue, emptyMap(), Settings()), section, {}, HomeActions(), QueueActions(), newVersion)
+
+    @Test fun storage() = shoot("Storage", Tab.Home, content = storagePage)
 
     protected val storagePage = @Composable {
-        DownloadsContent(DownloadsState(queue, finished, emptyMap(), volumes, Settings()), DownloadsSection.Downloaded, {}, QueueActions())
+        StorageContent(StorageState(finished, volumes), {}, {})
     }
 
     private val facts = SettingsFacts("http://192.168.1.20:8096", hasCard = true, hasMobileData = false, SimpleTablet.limits(), 32_000_000_000)
@@ -190,12 +192,12 @@ class PhoneScreenshotTest : Screens("Phone") {
 
     @Test fun selectingReplacesTheNavigation() {
         storage()
-        rule.onNodeWithText("Search").assertIsDisplayed()
+        rule.onNodeWithText("Library").assertIsDisplayed()
         rule.onNodeWithText("Nosferatu").performClick()
         rule.onNodeWithText("Remove 1.6 GB").assertIsDisplayed()
-        rule.onNodeWithText("Search").assertDoesNotExist()
+        rule.onNodeWithText("Library").assertDoesNotExist()
         rule.onNodeWithContentDescription("Clear selection").performClick()
-        rule.onNodeWithText("Search").assertIsDisplayed()
+        rule.onNodeWithText("Library").assertIsDisplayed()
     }
 
     @Test fun turningThePhoneKeepsTheSelection() {
@@ -205,7 +207,7 @@ class PhoneScreenshotTest : Screens("Phone") {
             override val containerSize get() = if (sideways) IntSize(1688, 780) else IntSize(780, 1640)
         }
         rule.setContent {
-            CompositionLocalProvider(LocalWindowInfo provides window) { StablefinTheme { Shell(Tab.Downloads, true, {}) { storagePage() } } }
+            CompositionLocalProvider(LocalWindowInfo provides window) { StablefinTheme { Shell(Tab.Home, true, {}) { storagePage() } } }
         }
         rule.onNodeWithText("Nosferatu").performClick()
         sideways = true

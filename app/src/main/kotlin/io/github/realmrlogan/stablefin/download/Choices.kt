@@ -34,8 +34,10 @@ fun ItemEntity.defaultAudio(language: String?): Track? =
 fun ItemEntity.subtitleIn(language: String?): Track? =
     if (language == null) null else subtitleTracks.firstOrNull { it.language == language }
 
-fun Settings.usualBytes(runtimeTicks: Long): Long =
-    (megabytesPerHour * 1_000_000.0 * runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
+/** The size a download starts from until the person picks another one. */
+const val USUAL_BYTES_PER_HOUR = 1_000_000_000L
+
+fun usualBytes(runtimeTicks: Long): Long = (USUAL_BYTES_PER_HOUR.toDouble() * runtimeTicks / TICKS_PER_SECOND / 3600).toLong()
 
 /**
  * Whether these choices leave the original file as it is. The details must be known, because a file that turns out not

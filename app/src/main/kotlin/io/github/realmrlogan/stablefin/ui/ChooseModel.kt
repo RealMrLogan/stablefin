@@ -90,7 +90,7 @@ internal fun chooseState(item: ItemEntity, rules: Settings, volume: Volume, deco
     val limits = decoders.limits(item)
     return ChooseState(
         item = item,
-        bytes = rules.usualBytes(item.runtimeTicks),
+        bytes = usualBytes(item.runtimeTicks),
         keep = limits.keep(rules.keepResolution),
         audio = item.defaultAudio(rules.audioLanguage),
         subtitle = item.subtitleIn(rules.subtitleLanguage),

@@ -110,7 +110,7 @@ private fun TabItem(tab: Tab, on: Boolean, onTab: (Tab) -> Unit, modifier: Modif
             contentAlignment = Alignment.Center,
         ) { Icon(tab.icon(), tab.label.takeIf { !showLabel }, Modifier.size(24.dp), tint = if (on) Tide.OnBuoy else Tide.Mist) }
         if (showLabel) {
-            // Five labels share a narrow bar, so they grow only a little with the text size. Android's own bars do the same.
+            // The labels share a narrow bar, so they grow only a little with the text size. Android's own bars do the same.
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
                 Words(tab.label, Type.Small, color = if (on) Tide.Foam else Tide.Mist, maxLines = 1)

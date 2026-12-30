@@ -44,7 +44,7 @@ class StateTest {
 
     @Test
     fun `starts from the download rules`() {
-        val state = chooseState(movie, Settings(megabytesPerHour = 1000, audioLanguage = "spa", subtitleLanguage = "eng"), tablet, SimpleTablet)
+        val state = chooseState(movie, Settings(audioLanguage = "spa", subtitleLanguage = "eng"), tablet, SimpleTablet)
         assertEquals(2e9, state.expectedBytes.toDouble(), 1e7)
         assertEquals(2, state.audio?.index)
         assertEquals(3, state.subtitle?.index)
@@ -61,7 +61,7 @@ class StateTest {
     @Test
     fun `sizes never exceed the source`() {
         val small = movie.copy(sourceBytes = 1_000_000_000)
-        val state = chooseState(small, Settings(megabytesPerHour = 4000), tablet, SimpleTablet)
+        val state = chooseState(small, Settings(), tablet, SimpleTablet).copy(bytes = 8_000_000_000)
         assertEquals(1_000_000_000, state.size)
         assertEquals(1_000_000_000, state.range.last)
     }
@@ -96,7 +96,7 @@ class StateTest {
 
             override fun playsAudio(mime: String) = true
         }
-        val rules = Settings(megabytesPerHour = 4000, keepResolution = Resolution.P1080)
+        val rules = Settings(keepResolution = Resolution.P1080)
         listOf(24.0 to Resolution.P720, 60.0 to Resolution.P480).forEach { (rate, largest) ->
             val item = movie.copy(sourceFrameRate = rate)
             val state = chooseState(item, rules, tablet, small)

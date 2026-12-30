@@ -12,11 +12,12 @@ import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Poster
 import io.github.realmrlogan.stablefin.data.Settings
-import io.github.realmrlogan.stablefin.ui.DownloadsContent
-import io.github.realmrlogan.stablefin.ui.DownloadsSection
-import io.github.realmrlogan.stablefin.ui.DownloadsState
+import io.github.realmrlogan.stablefin.ui.Queue
 import io.github.realmrlogan.stablefin.ui.QueueActions
+import io.github.realmrlogan.stablefin.ui.QueueState
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
+import io.github.realmrlogan.stablefin.ui.StorageContent
+import io.github.realmrlogan.stablefin.ui.StorageState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,16 +38,12 @@ class ConfirmTest {
         Poster(id, ItemType.Movie, id, 2000, 36_000_000_000, null, null, null, null, null, 0, true, 0),
     )
 
-    private fun show(section: DownloadsSection) = compose.setContent {
-        val state = DownloadsState(listOf(row("Alpha", DownloadState.Paused)), listOf(row("Beta", DownloadState.Done)), emptyMap(), emptyList(), Settings())
-        StablefinTheme { DownloadsContent(state, section, {}, QueueActions(remove = { removed += it })) }
-    }
-
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
     @Test
     fun `cancelling a download asks first`() {
-        show(DownloadsSection.Queue)
+        val state = QueueState(listOf(row("Alpha", DownloadState.Paused)), emptyMap(), Settings())
+        compose.setContent { StablefinTheme { Queue(state, QueueActions(remove = { removed += listOf(it) })) } }
         compose.onNodeWithContentDescription("Cancel Alpha").performClick()
         tap("Keep")
         assertEquals(emptyList<List<String>>(), removed)
@@ -57,7 +54,8 @@ class ConfirmTest {
 
     @Test
     fun `removing a downloaded video asks first`() {
-        show(DownloadsSection.Downloaded)
+        val state = StorageState(listOf(row("Beta", DownloadState.Done)), emptyList())
+        compose.setContent { StablefinTheme { StorageContent(state, {}, { removed += it }) } }
         tap("Select watched")
         tap("Remove")
         compose.onNodeWithText("Remove this download?").assertExists()

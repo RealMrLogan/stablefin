@@ -7,8 +7,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.realmrlogan.stablefin.core.Session
 import io.github.realmrlogan.stablefin.data.DownloadEntity
@@ -52,23 +54,29 @@ class TabsTest {
 
         waitFor("MB used")
         compose.onNode(hasText("MB used", substring = true)).performClick()
-        tab("Downloads").assertIsSelected()
-        tab("Home").performClick()
+        waitFor("Storage")
         tab("Home").assertIsSelected()
-        waitFor("Ready to watch")
+        tab("Home").performClick()
+        waitFor("MB used")
 
-        tab("Downloads").performClick()
-        tab("Downloads").performClick()
-        compose.onNodeWithText("Queue").performClick()
+        compose.onNodeWithText("Queued").performClick()
         waitFor("Download settings")
         compose.onNodeWithText("Download settings").performClick()
         tab("Settings").assertIsSelected()
         tab("Settings").performClick()
         waitFor("Server and account")
-        for (name in listOf("Library", "Home", "Search", "Downloads", "Settings")) {
+        for (name in listOf("Library", "Home", "Settings")) {
             tab(name).performClick()
             tab(name).assertIsSelected()
         }
+
+        tab("Library").performClick()
+        waitFor("Alpha")
+        compose.onNodeWithContentDescription("Search movies and shows").performTextInput("bet")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Alpha")).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Beta").assertExists()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        waitFor("Alpha")
     }
 
     private fun download(id: String, state: DownloadState) = DownloadEntity(

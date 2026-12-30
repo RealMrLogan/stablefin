@@ -36,7 +36,7 @@ data class HomeState(
     val usedBytes: Long,
 )
 
-class HomeModel(library: Library, downloads: Downloads, connection: Connection, private val updates: Updates) : ViewModel() {
+class HomeModel(library: Library, downloads: Downloads, connection: Connection, updates: Updates) : ViewModel() {
     val update: StateFlow<UpdateState> = updates.state
 
     /** Null until the database has answered, so an empty state never flashes. */
@@ -48,8 +48,6 @@ class HomeModel(library: Library, downloads: Downloads, connection: Connection, 
     )
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    fun installUpdate() = updates.install()
 }
 
 internal fun homeState(downloads: List<DownloadWithItem>, showTags: Map<String, String?>, online: Boolean): HomeState {

@@ -16,6 +16,7 @@ import io.github.realmrlogan.stablefin.download.DeviceDecoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.Limits
+import io.github.realmrlogan.stablefin.download.USUAL_BYTES_PER_HOUR
 import io.github.realmrlogan.stablefin.download.Volume
 import io.github.realmrlogan.stablefin.download.Volumes
 import io.github.realmrlogan.stablefin.download.audioTracks
@@ -146,7 +147,7 @@ internal fun seasonState(
         episodes = episodes,
         marks = marks.filter { it.seriesId == show.id }.associateBy { it.itemId },
         picked = edits.picked,
-        megabytesPerHour = edits.megabytesPerHour ?: rules.megabytesPerHour,
+        megabytesPerHour = edits.megabytesPerHour ?: (USUAL_BYTES_PER_HOUR / 1_000_000).toInt(),
         audio = edits.audio,
         subtitle = edits.subtitle,
         keep = limits.keep(edits.keep),

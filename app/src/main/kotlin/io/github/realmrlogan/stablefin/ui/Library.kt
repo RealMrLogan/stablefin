@@ -1,28 +1,38 @@
 package io.github.realmrlogan.stablefin.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.realmrlogan.stablefin.download.USUAL_BYTES_PER_HOUR
+import io.github.realmrlogan.stablefin.text.Format
 
 @Composable
 fun LibraryScreen(model: LibraryModel, onOpen: (PosterCell) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.refresh() }
+    val search by model.search.collectAsStateWithLifecycle()
     state?.let { current ->
-        LibraryContent(current, model::change, model::downloadSelected) { cell ->
+        LibraryContent(current, search, model::search, model::change, model::downloadSelected) { cell ->
             when {
                 current.filter.selected == null -> onOpen(cell)
                 cell.selected != null -> model.toggle(cell.id)
@@ -34,6 +44,8 @@ fun LibraryScreen(model: LibraryModel, onOpen: (PosterCell) -> Unit) {
 @Composable
 fun LibraryContent(
     state: LibraryState,
+    search: String,
+    onSearch: (String) -> Unit,
     onChange: ((LibraryFilter) -> LibraryFilter) -> Unit,
     onDownload: () -> Unit,
     onOpen: (PosterCell) -> Unit,
@@ -41,13 +53,18 @@ fun LibraryContent(
     val filter = state.filter
     val window = currentWindow()
     val margin = window.margin
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader("Library", Modifier.padding(horizontal = margin)) {
-            Segments(listOf("Movies", "Shows"), if (filter.shows) 1 else 0, { index ->
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackHandler(search.isNotEmpty()) { onSearch("") }
+        PageHeader("Library", Modifier.padding(horizontal = margin), beside = {
+            SearchField(search, onSearch, if (window.isPhone) Modifier.fillMaxWidth() else Modifier.width(360.dp))
+        }) {
+            val chosen = if (state.searching) null else if (filter.shows) 1 else 0
+            Segments(listOf("Movies", "Shows"), chosen, { index ->
+                onSearch("")
                 onChange { it.copy(shows = index == 1, selected = null) }
             })
         }
-        Row(
+        if (!state.searching) Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -62,7 +79,7 @@ fun LibraryContent(
                     enabled = chosen.isNotEmpty(),
                 )
                 ActionButton("Cancel", { onChange { it.copy(selected = null) } }, emphasis = Emphasis.Outline)
-                Words("Uses your default file size", Type.Body, color = Tide.Mist)
+                Words("About ${Format.size(USUAL_BYTES_PER_HOUR)} per hour", Type.Body, color = Tide.Mist)
             } else {
                 Chip("Not downloaded", filter.notOnTablet) { onChange { it.copy(notOnTablet = !it.notOnTablet) } }
                 Chip("Unwatched", filter.unwatched) { onChange { it.copy(unwatched = !it.unwatched) } }
@@ -72,6 +89,7 @@ fun LibraryContent(
         }
         if (state.cells.isEmpty()) {
             val (title, detail) = when {
+                state.searching -> "No matches" to "Enter another title."
                 state.isEmpty && state.syncing -> "Loading library" to null
                 state.isEmpty -> "No videos" to "Connect to your server to load the library."
                 else -> "No matches" to "Turn off a filter to show more videos."
@@ -81,6 +99,22 @@ fun LibraryContent(
             PosterGrid(state.cells, onOpen, Modifier.weight(1f), PaddingValues(start = margin, end = margin, top = 4.dp, bottom = 24.dp))
         }
     }
+}
+
+@Composable
+private fun SearchField(text: String, onChange: (String) -> Unit, modifier: Modifier) {
+    val focus = LocalFocusManager.current
+    AppTextField(
+        text,
+        onChange,
+        "Search movies and shows",
+        KeyboardType.Text,
+        { focus.clearFocus() },
+        modifier,
+        placeholder = "Search",
+        leading = { Icon(Icons.Search, null, tint = Tide.Mist) },
+        trailing = if (text.isEmpty()) null else ({ IconAction(Icons.Close, "Clear search", { onChange("") }) }),
+    )
 }
 
 @Composable

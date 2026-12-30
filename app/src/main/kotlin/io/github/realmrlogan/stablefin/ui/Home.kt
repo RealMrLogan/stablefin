@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,29 +36,61 @@ import io.github.realmrlogan.stablefin.text.thisDevice
 import io.github.realmrlogan.stablefin.update.UpdateState
 
 @Composable
-fun HomeScreen(model: HomeModel, onOpen: (PosterCell) -> Unit, onPlay: (String) -> Unit, onStorage: () -> Unit) {
+fun HomeScreen(model: HomeModel, queueModel: QueueModel, actions: HomeActions, onRules: () -> Unit, onLibrary: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
+    val queue by queueModel.state.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
-    state?.let { HomeContent(it, onOpen, onPlay, onStorage, (update as? UpdateState.Ready)?.version, model::installUpdate) }
+    var section by rememberSaveable { mutableStateOf(HomeSection.Downloaded) }
+    val queueActions = remember(queueModel) {
+        with(queueModel) { QueueActions(::pause, ::resume, ::first, ::remove, ::pauseAll, ::resumeAll, onRules, onLibrary) }
+    }
+    HomeContent(state ?: return, queue ?: return, section, { section = it }, actions, queueActions, (update as? UpdateState.Ready)?.version)
 }
+
+data class HomeActions(
+    val open: (PosterCell) -> Unit = {},
+    val play: (String) -> Unit = {},
+    val storage: () -> Unit = {},
+    val update: () -> Unit = {},
+)
+
+enum class HomeSection { Downloaded, Queued }
 
 @Composable
 fun HomeContent(
     state: HomeState,
-    onOpen: (PosterCell) -> Unit,
-    onPlay: (String) -> Unit,
-    onStorage: () -> Unit,
+    queue: QueueState,
+    section: HomeSection,
+    onSection: (HomeSection) -> Unit,
+    actions: HomeActions,
+    queueActions: QueueActions,
     newVersion: String? = null,
-    onUpdate: () -> Unit = {},
 ) {
     val window = currentWindow()
-    PosterGrid(state.cells, onOpen, Modifier.statusBarsPadding(), PaddingValues(horizontal = window.margin, vertical = window.top)) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            PageHeader("Ready to watch") {
-                if (!state.online) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = window.top), verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 10.dp else 14.dp)) {
+        PageHeader("Home", Modifier.padding(horizontal = window.margin), beside = {
+            val width = if (window.isPhone) Modifier.fillMaxWidth() else Modifier
+            Segments(HomeSection.entries.map { it.name }, section.ordinal, { onSection(HomeSection.entries[it]) }, width, stretch = window.isPhone)
+        }) {
+            when (section) {
+                HomeSection.Downloaded -> if (!state.online) OfflinePill(if (window.isPhone) "Offline" else "Offline. Watch progress will sync later.")
+                HomeSection.Queued -> PauseAll(queue.queue, queueActions)
             }
-            if (newVersion != null) UpdateLine(newVersion, onUpdate)
-            if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, onPlay)
+        }
+        when (section) {
+            HomeSection.Downloaded -> Downloaded(state, actions, newVersion, Modifier.weight(1f))
+            HomeSection.Queued -> Queue(queue, queueActions)
+        }
+    }
+}
+
+@Composable
+private fun Downloaded(state: HomeState, actions: HomeActions, newVersion: String?, modifier: Modifier) {
+    val margin = currentWindow().margin
+    PosterGrid(state.cells, actions.open, modifier, PaddingValues(start = margin, end = margin, top = 4.dp, bottom = 24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (newVersion != null) UpdateLine(newVersion, actions.update)
+            if (state.resumable.isNotEmpty()) ResumeRow(state.resumable, actions.play)
             if (state.cells.isEmpty()) {
                 Hint(
                     "No downloads",
@@ -63,7 +100,7 @@ fun HomeContent(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Words("On this $thisDevice", Type.Section, Modifier.weight(1f))
                     Row(
-                        Modifier.height(48.dp).clickable(onClickLabel = "Manage storage", onClick = onStorage),
+                        Modifier.height(48.dp).clickable(onClickLabel = "Manage storage", onClick = actions.storage),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Words("${Format.size(state.usedBytes)} used", Type.Strong.copy(textDecoration = TextDecoration.Underline))
