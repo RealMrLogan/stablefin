@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,8 +50,10 @@ class MigrationTest {
             fun run(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", tableName))
             run(table.text("createSql"))
             table["indices"]?.jsonArray?.forEach { run(it.jsonObject.text("createSql")) }
-            val columns = table.getValue("fields").jsonArray.map { it.jsonObject.text("columnName") }
-            val values = columns.map { VALUES[it] ?: if (it in REQUIRED_TEXT) "''" else "0" }
+            // Room leaves notNull out of a schema when it is false.
+            val required = table.getValue("fields").jsonArray.map { it.jsonObject }.filter { it["notNull"]?.jsonPrimitive?.boolean == true }
+            val columns = required.map { it.text("columnName") }
+            val values = required.map { VALUES[it.text("columnName")] ?: if (it.text("affinity") == "TEXT") "''" else "0" }
             run("INSERT INTO `$tableName` (${columns.joinToString { "`$it`" }}) VALUES (${values.joinToString()})")
         }
         schema.getValue("setupQueries").jsonArray.forEach { db.execSQL(it.jsonPrimitive.content) }
@@ -65,6 +68,5 @@ class MigrationTest {
             "id" to "'a'", "itemId" to "'a'", "type" to "'Movie'", "state" to "'Done'", "kind" to "'Converted'",
             "folder" to "'/videos/a'", "positionTicks" to "500",
         )
-        val REQUIRED_TEXT = setOf("name", "sortName", "genres", "dateCreated", "tracks", "resolution", "qualityLabel", "extension")
     }
 }

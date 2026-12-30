@@ -7,12 +7,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import io.github.realmrlogan.stablefin.ui.PlayerActions
-import io.github.realmrlogan.stablefin.ui.Progress
-import io.github.realmrlogan.stablefin.ui.PlayerOverlay
-import io.github.realmrlogan.stablefin.ui.PlayerDetails
 import io.github.realmrlogan.stablefin.ui.Overlay
+import io.github.realmrlogan.stablefin.ui.PlayerActions
+import io.github.realmrlogan.stablefin.ui.PlayerDetails
+import io.github.realmrlogan.stablefin.ui.PlayerOverlay
 import io.github.realmrlogan.stablefin.ui.PlayerState
+import io.github.realmrlogan.stablefin.ui.Progress
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

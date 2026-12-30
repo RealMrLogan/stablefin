@@ -79,13 +79,14 @@ You need JDK 21 and the Android SDK with platform 37.1.
 ./gradlew :core:test              # download engine, sizes, server client
 ./gradlew :app:testDebugUnitTest  # library, sync, screens
 ./gradlew :app:lintRelease
+./gradlew style                   # add --args=--format to fix what it finds
 ```
 
 `LiveServerTest` runs against a real server when `STABLEFIN_TEST_SERVER`, `STABLEFIN_TEST_USER` and
 `STABLEFIN_TEST_PASSWORD` are set, and is skipped otherwise. Use a test server: it changes watch progress.
 
 Every push to `main` becomes a release if it passes the tests and a check on an emulator: the new version is installed over
-the current one, has to keep the sign-in, and has to open its main pages. The number of commits is the last part of its version.
+the current one, has to keep the sign-in and open its main pages, and has to download a movie and play it without the server. The number of commits is the last part of its version.
 The workflow signs it with the repository secrets `SIGNING_KEYSTORE_BASE64` and `SIGNING_KEYSTORE_PROPERTIES`.
 
 For a signed release build on your own computer, create `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and

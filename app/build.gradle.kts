@@ -66,7 +66,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        // With -Proborazzi.test.record=true the screen tests save their pictures.
+        all { it.systemProperty("roborazzi.test.record", providers.gradleProperty("roborazzi.test.record").getOrElse("false")) }
+    }
 
     lint {
         warningsAsErrors = true

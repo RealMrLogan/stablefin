@@ -3,9 +3,9 @@ package io.github.realmrlogan.stablefin.data
 import android.util.Log
 import io.github.realmrlogan.stablefin.core.HttpException
 import io.github.realmrlogan.stablefin.core.ItemDto
+import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
 import io.github.realmrlogan.stablefin.core.TrickplayDto
-import io.github.realmrlogan.stablefin.core.JellyfinClient
 import io.github.realmrlogan.stablefin.core.UserDataUpdate
 import java.time.Instant
 import java.time.OffsetDateTime
