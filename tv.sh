@@ -76,6 +76,10 @@ if [ "$SHAPE" = phone ]; then adb shell wm size 1080x2220; adb shell wm density 
 signin() { open_app; type_into "Server address" "http://10.0.2.2:8096"; type_into "Username" check; type_into "Password" check; tap "Sign in"; wait_for Library >/dev/null; }
 lists() { tap Library; tap Shows; wait_for "Show 01" >/dev/null; sleep 4; down; shot $1-shows; }
 app=$app.debug; adb install "$1"; signin
+# Mobile data drops while Wi-Fi stays, and then the server is away for a while.
+adb shell svc data disable; sleep 6; tap Library; tap Movies; tap "Test Pattern"; shot data-lost; adb shell svc data enable; adb shell input keyevent BACK
+docker stop -t 1 stablefin-check-8096; tap "Test Pattern"; sleep 5; shot server-away
+docker start stablefin-check-8096; sleep 40; shot server-back; adb shell input keyevent BACK
 tap Library; tap Shows; tap "Show 01"; wait_for "Stream S1 E1" >/dev/null
 tap "Select .*(2|02)"; shot picked
 tap "Download.*"; wait_for ".*(% downloaded|waiting to download)" >/dev/null; adb exec-out screencap -p > out/00-list.png
