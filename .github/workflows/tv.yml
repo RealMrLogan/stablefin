@@ -10,7 +10,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: 21}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
-      - run: ./gradlew :app:testDebugUnitTest --console=plain > g.txt 2>&1 || { echo "::error::$(grep -E 'FAILED|Error|at Season|at Detail|e: ' g.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; exit 1; }
+      - run: |
+          ./gradlew :app:testDebugUnitTest --console=plain > g.txt 2>&1 || { echo "::error::$(grep -E 'FAILED|Error|at Season|at Detail|e: ' g.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; exit 1; }
   look:
     strategy: {fail-fast: false, matrix: {include: [{shape: tablet, api: 30}, {shape: tablet, api: 35}, {shape: phone, api: 30}]}}
     runs-on: ubuntu-latest
