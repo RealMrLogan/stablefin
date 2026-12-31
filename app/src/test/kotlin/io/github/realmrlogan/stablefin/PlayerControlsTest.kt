@@ -1,6 +1,9 @@
 package io.github.realmrlogan.stablefin
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +17,8 @@ import io.github.realmrlogan.stablefin.ui.PlayerOverlay
 import io.github.realmrlogan.stablefin.ui.PlayerState
 import io.github.realmrlogan.stablefin.ui.Progress
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
+import io.github.realmrlogan.stablefin.ui.UpNext
+import io.github.realmrlogan.stablefin.ui.UpNextCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -126,5 +131,39 @@ class PlayerControlsTest {
         assertEquals(emptyList<String>(), calls)
         bar.performTouchInput { up() }
         assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun `the next episode starts by itself after ten seconds`() {
+        upNext()
+        settle(8_000)
+        assertEquals(emptyList<String>(), calls)
+        settle(3_000)
+        assertEquals(listOf("next"), calls)
+    }
+
+    @Test
+    fun `cancel stops the next episode`() {
+        upNext()
+        compose.onNodeWithText("Cancel").performClick()
+        settle(12_000)
+        assertEquals(listOf("cancel"), calls)
+    }
+
+    private fun upNext() {
+        compose.mainClock.autoAdvance = false
+        var shown by mutableStateOf(true)
+        val next = UpNext("e2", "Second", "S1 E2, 47 min", null, true)
+        compose.setContent {
+            StablefinTheme {
+                if (shown) {
+                    UpNextCard(next, { calls += "next" }, {
+                        calls += "cancel"
+                        shown = false
+                    })
+                }
+            }
+        }
+        settle()
     }
 }

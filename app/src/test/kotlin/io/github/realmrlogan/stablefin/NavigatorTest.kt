@@ -68,4 +68,15 @@ class NavigatorTest {
         navigator.back()
         shows(Tab.Home)
     }
+
+    @Test
+    fun `the end of a video leads to its page, wherever it was started`() {
+        navigator.open(Destination.Play("m"))
+        navigator.finish(movie)
+        shows(Tab.Home, movie)
+        navigator.open(Destination.Play("m"))
+        navigator.finish(movie)
+        navigator.back()
+        shows(Tab.Home)
+    }
 }

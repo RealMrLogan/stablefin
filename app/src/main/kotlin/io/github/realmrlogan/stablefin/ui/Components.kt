@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -275,16 +276,68 @@ fun MarkBadge(mark: Mark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
 /** Shows the title until the picture arrives, or for good when there is none. */
 @Composable
 fun PosterArt(itemId: String, tag: String?, title: String, modifier: Modifier = Modifier, large: Boolean = false) {
-    Box(modifier.clip(RoundedCornerShape(Tide.PosterRadius)).background(Tide.Deck)) {
-        var missing = tag == null
-        if (tag != null) {
-            val size = if (large) PosterImage.Size.Large else PosterImage.Size.Small
-            val painter = rememberAsyncImagePainter(remember(itemId, tag, size) { PosterImage(itemId, tag, size) })
+    val image = PosterImage(itemId, tag, if (large) PosterImage.Size.Large else PosterImage.Size.Small)
+    Picture(image, modifier.clip(RoundedCornerShape(Tide.PosterRadius))) {
+        Words(title, if (large) Type.Feature else Type.Section, Modifier.padding(10.dp), color = Tide.Mist, maxLines = 5)
+    }
+}
+
+/** Where the wide picture of a video comes from: its own, that of its show, or its poster if there is no wide one. */
+data class Art(val itemId: String, val backdropTag: String?, val posterTag: String?)
+
+/** A wide picture. The poster stands in until the wide one is on the device, and nothing at all does for a video without either. */
+@Composable
+fun WideArt(art: Art, modifier: Modifier = Modifier, large: Boolean = false) {
+    val backdrop = PosterImage(art.itemId, art.backdropTag, if (large) PosterImage.Size.Wide else PosterImage.Size.Thumb, backdrop = true)
+    Picture(backdrop, modifier) {
+        Picture(PosterImage(art.itemId, art.posterTag, if (large) PosterImage.Size.Large else PosterImage.Size.Small), Modifier.fillMaxSize()) {}
+    }
+}
+
+/** The still of an episode. */
+@Composable
+fun StillArt(itemId: String, tag: String?, modifier: Modifier = Modifier, large: Boolean = false) =
+    Picture(PosterImage(itemId, tag, if (large) PosterImage.Size.Wide else PosterImage.Size.Small), modifier) {}
+
+/** Faces are usually above the middle, so more is cut off at the bottom. */
+private val AboveMiddle = BiasAlignment(0f, -0.5f)
+
+@Composable
+private fun Picture(image: PosterImage, modifier: Modifier, otherwise: @Composable () -> Unit) {
+    Box(modifier.background(Tide.Deck)) {
+        var missing = image.tag == null
+        if (image.tag != null) {
+            val painter = rememberAsyncImagePainter(remember(image) { image })
             val state by painter.state.collectAsState()
             missing = state is AsyncImagePainter.State.Error
-            Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(painter, null, Modifier.fillMaxSize(), alignment = AboveMiddle, contentScale = ContentScale.Crop)
         }
-        if (missing) Words(title, if (large) Type.Feature else Type.Section, Modifier.padding(10.dp), color = Tide.Mist, maxLines = 5)
+        if (missing) otherwise()
+    }
+}
+
+/** Whether a video is on this device, or what it needs. */
+@Composable
+fun WhereItPlays(here: Boolean, online: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (here) MarkBadge(Mark.OnTablet, size = 22.dp)
+        Words(if (here) "On this $thisDevice" else if (online) "Streams from your server" else "Needs your server", Type.Label, color = if (here) Tide.Foam else Tide.Mist, maxLines = 1)
+    }
+}
+
+/** Says why something cannot be used without the server. */
+@Composable
+fun OfflineNote(title: String, detail: String?, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(Tide.PanelRadius)).background(Tide.Deck).padding(18.dp, 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Offline, null, Modifier.size(24.dp), tint = Tide.Foam)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Words(title, Type.Strong)
+            if (detail != null) Words(detail, Type.Label, color = Tide.Mist)
+        }
     }
 }
 

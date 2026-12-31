@@ -28,9 +28,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.realmrlogan.stablefin.data.Chapter
 import io.github.realmrlogan.stablefin.text.Format
 import kotlinx.coroutines.delay
@@ -100,7 +105,7 @@ fun PlayerControls(
             Problem(state.error, actions.retry.takeIf { state.canRetry })
         } else {
             // On a phone the buttons would lie under a panel or a preview.
-            if (!phone || (overlay.panel == null && overlay.target == null)) CenterButtons(state, overlay, actions, measures)
+            if (!state.ended && (!phone || (overlay.panel == null && overlay.target == null))) CenterButtons(state, overlay, actions, measures)
             BottomBar(state, progress, overlay, actions, measures)
         }
         overlay.panel?.let { panel ->
@@ -201,6 +206,51 @@ private fun BoxScope.Problem(message: String, onRetry: (() -> Unit)?) {
 }
 
 // endregion
+
+/** Counts down to the next episode. The wait stops while the app is not in front, so nothing starts unseen. */
+@Composable
+fun UpNextCard(next: UpNext, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val measures = measures()
+    // Large text needs the room of the picture and the icon.
+    val largeText = currentWindow().largeText
+    var left by remember(next.id) { mutableIntStateOf(NEXT_AFTER_SECONDS) }
+    val play by rememberUpdatedState(onPlay)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(next.id, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (left > 0) {
+                delay(1_000)
+                left--
+            }
+            play()
+        }
+    }
+    Column(
+        modifier.padding(start = 28.dp, end = 28.dp, bottom = measures.bottom + 16.dp).width(460.dp).clip(RoundedCornerShape(12.dp)).background(Tide.Deep)
+            .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Words("Up next", Type.Section, Modifier.weight(1f))
+            Words(if (largeText) "In $left s" else if (left == 1) "Starts in 1 second" else "Starts in $left seconds", Type.Label, maxLines = 1)
+        }
+        ProgressBar(1f - left.toFloat() / NEXT_AFTER_SECONDS)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!largeText) StillArt(next.id, next.stillTag, Modifier.size(160.dp, 90.dp).clip(RoundedCornerShape(Tide.PosterRadius)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Words(next.title, Type.Row, maxLines = 2)
+                Words(next.detail, Type.Label, color = Tide.Mist, maxLines = 1)
+                WhereItPlays(next.isHere, online = true)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton(if (largeText) "Play" else "Play now", onPlay, Modifier.weight(1f), Emphasis.Main, Icons.Play.takeUnless { largeText }, height = Tide.MainActionHeight)
+            ActionButton("Cancel", onCancel, Modifier.weight(1f), height = Tide.MainActionHeight)
+        }
+    }
+}
+
+private const val NEXT_AFTER_SECONDS = 10
 
 // region Progress
 

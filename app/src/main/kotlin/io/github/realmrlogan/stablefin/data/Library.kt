@@ -27,12 +27,18 @@ class Library(
 
     /** Counts the changes sent to the server. */
     private val sent = AtomicInteger()
+
+    /** The next episodes whose shows were loaded because of them. */
+    private val asked = HashSet<String>()
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing
 
     fun movies(): Flow<List<Poster>> = items.posters(ItemType.Movie)
 
     fun shows(): Flow<List<Poster>> = items.posters(ItemType.Series)
+
+    /** What was started here or on another device, with all episodes of a show in order. */
+    fun started(): Flow<List<Poster>> = items.started()
 
     /** The poster of each show. Episodes have none of their own. */
     fun showTags(): Flow<Map<String, String?>> = shows().map { shows -> shows.associateBy({ it.id }, { it.imageTag }) }
@@ -59,6 +65,7 @@ class Library(
             sendChanges(client)
             syncType(client, ItemType.Movie)
             syncType(client, ItemType.Series)
+            syncNextUp(client)
         } finally {
             _syncing.value = false
         }
@@ -146,6 +153,20 @@ class Library(
         if (seen.size >= total) removeMissing(items.ids(type), seen)
     }
 
+    /** Shows load their episodes when they are opened. This also loads those that were watched on another device. */
+    private suspend fun syncNextUp(client: JellyfinClient) {
+        try {
+            for (next in client.nextUp(NEXT_UP)) {
+                val show = next.seriesId ?: continue
+                // The server can choose another episode than this app does. Asking again would not change that.
+                if (nextEpisode(items.episodePosters(show))?.id != next.id && asked.add(next.id)) refreshEpisodes(show)
+            }
+        } catch (e: HttpException) {
+            if (e.leavesOffline) throw e
+            Log.w("Library", "No next episodes", e)
+        }
+    }
+
     private suspend fun removeMissing(known: List<String>, seen: Set<String>) {
         known.filterNot(seen::contains).chunked(SQL_CHUNK).forEach { items.deleteUnlessDownloaded(it) }
     }
@@ -160,6 +181,7 @@ class Library(
 
     private companion object {
         const val PAGE = 300
+        const val NEXT_UP = 12
         const val WATCHED_FRACTION = 0.92
     }
 }
@@ -218,7 +240,17 @@ internal fun ItemDto.toEntity(old: ItemEntity?): ItemEntity? {
         dirtyAt = old?.dirtyAt,
         favorite = if (old?.favoriteDirty == true) old.favorite else userData?.isFavorite ?: false,
         favoriteDirty = old?.favoriteDirty ?: false,
+        backdropTag = backdropImageTags.firstOrNull(),
     )
+}
+
+/** The one after the last that was watched, or that one if it was not finished. [all] is in order. */
+fun <T : Watched> nextEpisode(all: List<T>): T? {
+    // Specials are season 0, and belong to no order.
+    val regular = all.filter { (it.season ?: 0) > 0 }.ifEmpty { all }
+    val last = regular.indexOfLast { it.played || it.positionTicks > 0 }
+    if (last >= 0 && regular[last].positionTicks > 0) return regular[last]
+    return regular.drop(last + 1).firstOrNull() ?: regular.firstOrNull { !it.played } ?: regular.firstOrNull()
 }
 
 private fun TrickplayDto.toTrickplay() = Trickplay(width, height, tileWidth, tileHeight, thumbnailCount, interval)

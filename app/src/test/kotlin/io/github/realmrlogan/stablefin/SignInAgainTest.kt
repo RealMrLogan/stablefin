@@ -67,7 +67,8 @@ class SignInAgainTest {
         }
         compose.setContent { StablefinTheme { AppRoot(graph) } }
         waitFor("Your sign-in has expired")
-        compose.onNodeWithText("Alpha").assertExists("downloads stay in reach")
+        waitFor("On this phone")
+        compose.onNodeWithText("Play").assertExists("downloads stay in reach")
         compose.onNodeWithText("Sign in").performClick()
         waitFor("Your downloads stay")
         compose.onNodeWithContentDescription("Username").performTextInput("me")

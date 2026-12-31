@@ -18,13 +18,16 @@ and settings stay. You can turn this off under Settings, About.
 
 ## What it does
 
+- Opens on the last thing you watched, one tap from where you stopped. Below it are everything else you are in the middle
+  of, streamed or downloaded, and what is on the device.
+- Starts the next episode of a show 10 seconds after the last one ends, unless you cancel. Nothing starts after a movie.
 - Downloads at the size you choose with a slider. The app works out the best resolution for it, or keeps the one you
   choose and says when that costs picture quality. The end of the slider is the original file, if the device plays it.
 - Always saves something the device can play. The app checks the format, resolution and frame rate against the
   decoders of the device, and offers nothing beyond them. Converted downloads are H.264 with AAC stereo sound.
 - Downloads whole seasons with one size per episode, and shows the total before you start.
 - Carries on after a lost connection, a server restart or a killed app. Finished parts are never fetched again.
-- Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
+- Works without a connection, and dims what needs your server. Watch progress is saved on the tablet and sent to the
   server later. If another device watched the video more recently, that progress wins.
 - Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
 - Streams movies and episodes too. The original file plays whenever the device and the connection can handle it. Otherwise the app picks the

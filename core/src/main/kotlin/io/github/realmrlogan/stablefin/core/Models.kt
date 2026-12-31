@@ -110,6 +110,7 @@ data class ItemDto(
     val parentIndexNumber: Int? = null,
     val indexNumber: Int? = null,
     val imageTags: Map<String, String> = emptyMap(),
+    val backdropImageTags: List<String> = emptyList(),
     val dateCreated: String? = null,
     val userData: UserData? = null,
     val mediaSources: List<MediaSource> = emptyList(),

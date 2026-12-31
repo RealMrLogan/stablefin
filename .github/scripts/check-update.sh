@@ -84,8 +84,8 @@ no_crash
 echo "Install the new version over it"
 adb install -r "$new"
 open_app
-wait_for "Downloaded" > /dev/null
-tap "Queued"
+wait_for "Home" > /dev/null
+tap "Downloads"
 wait_for "No active downloads" > /dev/null
 tap "Library"
 wait_for "Not downloaded" > /dev/null
@@ -98,7 +98,7 @@ tap "Test Pattern"
 tap "Download"
 wait_for "Close" > /dev/null
 tap "last:Download"
-wait_for "Play" > /dev/null
+wait_for "On this (tablet|phone)" > /dev/null
 
 echo "Play it after a restart, without the server"
 docker stop stablefin-check-8096 > /dev/null

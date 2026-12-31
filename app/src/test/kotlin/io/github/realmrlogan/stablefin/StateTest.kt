@@ -7,6 +7,7 @@ import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.Track
 import io.github.realmrlogan.stablefin.data.TrackKind
 import io.github.realmrlogan.stablefin.data.escapeLike
+import io.github.realmrlogan.stablefin.data.nextEpisode
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.VideoNeed
 import io.github.realmrlogan.stablefin.download.Volume
@@ -15,7 +16,6 @@ import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.ui.SeasonEdits
 import io.github.realmrlogan.stablefin.ui.SettingsFacts
 import io.github.realmrlogan.stablefin.ui.chooseState
-import io.github.realmrlogan.stablefin.ui.nextEpisode
 import io.github.realmrlogan.stablefin.ui.seasonState
 import io.github.realmrlogan.stablefin.ui.trade
 import java.io.File

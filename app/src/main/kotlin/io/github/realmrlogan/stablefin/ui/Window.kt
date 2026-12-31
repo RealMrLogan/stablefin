@@ -26,6 +26,9 @@ enum class Span { Phone, Upright, Wide }
 data class Window(val span: Span, val isShort: Boolean, val largeText: Boolean) {
     val isPhone: Boolean get() = span == Span.Phone
     val isWide: Boolean get() = span == Span.Wide
+
+    /** Whether a page can stand next to a side panel, or on top of a picture. */
+    val isRoomy: Boolean get() = isWide && !isShort && !largeText
     val margin: Dp get() = if (isPhone) 16.dp else 32.dp
     val top: Dp get() = if (isPhone || isShort) 16.dp else 24.dp
 

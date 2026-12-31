@@ -20,6 +20,13 @@ import kotlinx.coroutines.flow.Flow
 
 enum class ItemType { Movie, Series, Episode }
 
+/** What decides which episode of a show comes next. */
+interface Watched {
+    val season: Int?
+    val positionTicks: Long
+    val played: Boolean
+}
+
 /** One video or show from the server, kept so the library opens without a connection. */
 @Entity(
     tableName = "items",
@@ -36,7 +43,7 @@ data class ItemEntity(
     val genres: String = "",
     val seriesId: String? = null,
     val seriesName: String? = null,
-    val season: Int? = null,
+    override val season: Int? = null,
     val episode: Int? = null,
     val imageTag: String? = null,
     val dateCreated: String = "",
@@ -56,15 +63,17 @@ data class ItemEntity(
     /** Null if the server has not made any preview pictures, which it does not do by default. */
     val trickplay: Trickplay? = null,
     // Watch state.
-    val positionTicks: Long = 0,
-    val played: Boolean = false,
+    override val positionTicks: Long = 0,
+    override val played: Boolean = false,
     val lastPlayedAt: Long = 0,
     /** When the watch state changed here and has not reached the server yet. */
     val dirtyAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
     /** Whether [favorite] changed here and has not reached the server yet. */
     @ColumnInfo(defaultValue = "0") val favoriteDirty: Boolean = false,
-) {
+    /** The wide picture of a movie or show. Episodes use the one of their show. */
+    val backdropTag: String? = null,
+) : Watched {
     val fullTitle: String get() = if (type == ItemType.Episode) "$seriesName, S${season ?: 0} E${episode ?: 0}, $name" else name
 }
 
@@ -77,13 +86,14 @@ data class Poster(
     val runtimeTicks: Long,
     val seriesId: String?,
     val seriesName: String?,
-    val season: Int?,
+    override val season: Int?,
     val episode: Int?,
     val imageTag: String?,
-    val positionTicks: Long,
-    val played: Boolean,
+    override val positionTicks: Long,
+    override val played: Boolean,
     val lastPlayedAt: Long,
-)
+    val backdropTag: String? = null,
+) : Watched
 
 enum class DownloadState { Queued, Running, Paused, Failed, Done }
 
@@ -126,12 +136,13 @@ data class DownloadMark(val itemId: String, val seriesId: String?, val state: Do
 internal const val SQL_CHUNK = 500
 
 private const val POSTER =
-    "id, type, name, year, runtimeTicks, seriesId, seriesName, season, episode, imageTag, positionTicks, played, lastPlayedAt"
+    "id, type, name, year, runtimeTicks, seriesId, seriesName, season, episode, imageTag, positionTicks, played, lastPlayedAt, backdropTag"
 
 private const val JOINED = """
     SELECT d.*, i.id AS i_id, i.type AS i_type, i.name AS i_name, i.year AS i_year, i.runtimeTicks AS i_runtimeTicks,
     i.seriesId AS i_seriesId, i.seriesName AS i_seriesName, i.season AS i_season, i.episode AS i_episode,
-    i.imageTag AS i_imageTag, i.positionTicks AS i_positionTicks, i.played AS i_played, i.lastPlayedAt AS i_lastPlayedAt
+    i.imageTag AS i_imageTag, i.positionTicks AS i_positionTicks, i.played AS i_played, i.lastPlayedAt AS i_lastPlayedAt,
+    i.backdropTag AS i_backdropTag
     FROM downloads d JOIN items i ON i.id = d.itemId
 """
 
@@ -146,6 +157,13 @@ interface ItemDao {
     )
     suspend fun search(text: String): List<Poster>
 
+    /** Movies that were started, and every episode of the shows that were. */
+    @Query(
+        """SELECT $POSTER FROM items WHERE (type = 'Movie' AND positionTicks > 0) OR (type = 'Episode' AND seriesId IN
+        (SELECT seriesId FROM items WHERE type = 'Episode' AND (played OR positionTicks > 0))) ORDER BY season, episode""",
+    )
+    fun started(): Flow<List<Poster>>
+
     @Query("SELECT * FROM items WHERE id = :id")
     fun observe(id: String): Flow<ItemEntity?>
 
@@ -157,6 +175,9 @@ interface ItemDao {
 
     @Query("SELECT * FROM items WHERE type = 'Episode' AND seriesId = :seriesId ORDER BY season, episode")
     fun episodes(seriesId: String): Flow<List<ItemEntity>>
+
+    @Query("SELECT $POSTER FROM items WHERE type = 'Episode' AND seriesId = :seriesId ORDER BY season, episode")
+    suspend fun episodePosters(seriesId: String): List<Poster>
 
     @Upsert
     suspend fun upsert(items: List<ItemEntity>)
@@ -287,8 +308,8 @@ class OnlyH264 : AutoMigrationSpec {
 
 @Database(
     entities = [ItemEntity::class, DownloadEntity::class],
-    version = 6,
-    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)],
+    version = 7,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3, OnlyH264::class), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6), AutoMigration(6, 7)],
 )
 @TypeConverters(Converters::class)
 abstract class StablefinDatabase : RoomDatabase() {

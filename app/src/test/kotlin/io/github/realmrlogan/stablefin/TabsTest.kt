@@ -52,20 +52,21 @@ class TabsTest {
         }
         compose.setContent { StablefinTheme { AppRoot(graph) } }
 
+        waitFor("On this")
+        tab("Downloads").performClick()
         waitFor("MB used")
         compose.onNode(hasText("MB used", substring = true)).performClick()
         waitFor("Storage")
-        tab("Home").assertIsSelected()
-        tab("Home").performClick()
+        tab("Downloads").assertIsSelected()
+        tab("Downloads").performClick()
         waitFor("MB used")
 
-        compose.onNodeWithText("Queued").performClick()
         waitFor("Download settings")
         compose.onNodeWithText("Download settings").performClick()
         tab("Settings").assertIsSelected()
         tab("Settings").performClick()
         waitFor("Server and account")
-        for (name in listOf("Library", "Home", "Settings")) {
+        for (name in listOf("Library", "Home", "Downloads", "Settings")) {
             tab(name).performClick()
             tab(name).assertIsSelected()
         }

@@ -12,6 +12,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import coil3.request.crossfade
@@ -21,6 +22,8 @@ import io.github.realmrlogan.stablefin.core.Releases
 import io.github.realmrlogan.stablefin.crash.CrashReports
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadDao
+import io.github.realmrlogan.stablefin.data.ItemEntity
+import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.PosterImage
 import io.github.realmrlogan.stablefin.data.SettingsStore
@@ -38,6 +41,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,19 +78,26 @@ class Graph(private val app: Application) {
 
     val downloads by lazy {
         Downloads(db.downloads(), library, volumes, settings, { WorkManager.getInstance(app) }) { items ->
-            // Posters must be on disk before the connection goes away.
-            val loader = SingletonImageLoader.get(app)
-            items.flatMap { listOfNotNull(it.id to it.imageTag, it.seriesId?.let { id -> id to seriesTag(id) }) }
-                .distinct()
-                .forEach { (id, tag) ->
-                    PosterImage.Size.entries.forEach { size ->
-                        loader.enqueue(ImageRequest.Builder(app).data(PosterImage(id, tag, size)).build())
-                    }
-                }
+            savePictures(items)
         }
     }
 
-    private suspend fun seriesTag(id: String) = library.get(id)?.imageTag
+    /** Pictures must be on disk before the connection goes away. */
+    private suspend fun savePictures(videos: List<ItemEntity>) {
+        val loader = SingletonImageLoader.get(app)
+        val shows = videos.mapNotNull { it.seriesId }.distinct().mapNotNull { library.get(it) }
+        (videos + shows).flatMap { item ->
+            val poster = listOf(PosterImage.Size.Small, if (item.type == ItemType.Episode) PosterImage.Size.Wide else PosterImage.Size.Large)
+            poster.map { PosterImage(item.id, item.imageTag, it) } +
+                listOf(PosterImage.Size.Thumb, PosterImage.Size.Wide).map { PosterImage(item.id, item.backdropTag, it, backdrop = true) }
+        }.filter { it.tag != null }.forEach {
+            // Only the file matters here, so the picture is read as small as possible and not kept in memory.
+            loader.enqueue(ImageRequest.Builder(app).data(it).size(1).memoryCachePolicy(CachePolicy.DISABLED).build())
+        }
+    }
+
+    /** Downloads from before version 0.3.42 came without wide pictures. */
+    private var picturesSaved = false
 
     /** An update is small, but it follows the same Wi-Fi rule as videos. */
     val updates by lazy { Updates(app, Releases(http), settings) { !hasMobileData || !settings.settings.value.wifiOnly || connection.onWifi.value } }
@@ -117,7 +128,12 @@ class Graph(private val app: Application) {
 
     private suspend fun catchUp() {
         // A waiting download need not sit out its retry delay once the server answers.
-        if (connection.attempt { library.sync() } && client.value != null) downloads.start()
+        if (!connection.attempt { library.sync() } || client.value == null) return
+        downloads.start()
+        if (!picturesSaved) {
+            picturesSaved = true
+            savePictures(downloads.finished().first().mapNotNull { library.get(it.item.id) })
+        }
     }
 
     fun signOut() {

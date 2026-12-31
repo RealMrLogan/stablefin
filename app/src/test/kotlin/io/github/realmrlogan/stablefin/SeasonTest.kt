@@ -3,7 +3,6 @@ package io.github.realmrlogan.stablefin
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.realmrlogan.stablefin.data.DownloadMark
@@ -41,17 +40,16 @@ class SeasonTest {
         val marks = listOf(DownloadMark("e1", "s", DownloadState.Running, 0.42f))
         val state = seasonState(show, episodes, marks, edits, Settings(), tablet, online, SimpleTablet)
         compose.setContent {
-            StablefinTheme { SeasonContent(state, { calls += "picked ${it(edits).picked}" }, {}, {}, { calls += "open $it" }, { calls += "play $it" }) }
+            StablefinTheme { SeasonContent(state, { calls += "picked ${it(edits).picked}" }, {}, {}) }
         }
     }
 
     @Test
-    fun `streams the next episode, opens an episode, and selects one for download`() {
+    fun `a tap selects an episode, but not one that is on its way`() {
         show()
-        compose.onNodeWithText("Stream S1 E1").performClick()
+        compose.onNodeWithText("Title 1").performClick()
         compose.onNodeWithText("Title 2").performClick()
-        compose.onNodeWithContentDescription("Select Title 2").performClick()
-        assertEquals(listOf("play e0", "open e2", "picked [e2]"), calls)
+        assertEquals(listOf("picked [e2]"), calls)
     }
 
     @Test

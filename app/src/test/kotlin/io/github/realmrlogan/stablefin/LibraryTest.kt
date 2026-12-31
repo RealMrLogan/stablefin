@@ -12,6 +12,7 @@ import io.github.realmrlogan.stablefin.data.StablefinDatabase
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -214,6 +215,22 @@ class LibraryTest {
         assertTrue(db.items().get("a")!!.favorite)
     }
 
+    @Test
+    fun `an episode watched on another device brings its show along`() = runBlocking<Unit> {
+        fake.episodes = listOf(1 to true, 2 to false, 3 to false)
+        library.sync()
+        assertEquals(listOf("e1", "e2", "e3"), library.started().first().map { it.id })
+        library.sync()
+        assertEquals("the show is not loaded again", 1, fake.episodeLists.get())
+    }
+
+    @Test
+    fun `wide pictures come with movies`() = runBlocking<Unit> {
+        fake.movies = listOf("a")
+        library.sync()
+        assertEquals("wide", db.items().get("a")!!.backdropTag)
+    }
+
     private class FakeServer : Dispatcher() {
         var movies = emptyList<String>()
         var refuseUpdatesOf: String? = null
@@ -225,6 +242,10 @@ class LibraryTest {
         /** Holds back the next answer, which still says what was true when it was asked for. */
         @Volatile var holdOnce: CountDownLatch? = null
         var userData = """{"PlaybackPositionTicks":0,"Played":false}"""
+
+        /** The number of each episode of show "s", and whether it was watched. The second one comes next. */
+        var episodes = emptyList<Pair<Int, Boolean>>()
+        val episodeLists = AtomicInteger()
         val updates = CopyOnWriteArrayList<String>()
         val favorites = CopyOnWriteArrayList<String>()
 
@@ -245,13 +266,22 @@ class LibraryTest {
                 holdOnce = null
                 it.await()
             }
+            if (url.encodedPath.startsWith("/Shows/")) {
+                val isNext = url.encodedPath.endsWith("NextUp")
+                if (!isNext) episodeLists.incrementAndGet()
+                val found = if (isNext) episodes.drop(1).take(1) else episodes
+                val items = found.joinToString { (number, played) ->
+                    """{"Id":"e$number","Name":"Episode $number","Type":"Episode","SeriesId":"s","ParentIndexNumber":1,"IndexNumber":$number,"UserData":{"Played":$played}}"""
+                }
+                return MockResponse(body = """{"Items":[$items]}""")
+            }
             val ids = url.queryParameter("ids")
             val found = when {
                 ids != null -> movies.filter { it == ids }
                 url.queryParameter("includeItemTypes") == "Movie" -> movies
                 else -> emptyList()
             }
-            val items = found.joinToString { """{"Id":"$it","Name":"Movie $it","Type":"Movie","RunTimeTicks":10000,"UserData":$userData}""" }
+            val items = found.joinToString { """{"Id":"$it","Name":"Movie $it","Type":"Movie","RunTimeTicks":10000,"BackdropImageTags":["wide"],"UserData":$userData}""" }
             return MockResponse(body = """{"Items":[$items],"TotalRecordCount":${found.size + missing}}""")
         }
     }

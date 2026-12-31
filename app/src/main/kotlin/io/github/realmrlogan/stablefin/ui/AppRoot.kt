@@ -74,7 +74,10 @@ private fun SignedIn(graph: Graph) {
             NavEntry(page, contentKey = "$tab $page") { Page(it, graph, navigator) }
         }
     }
-    Shell(navigator.tab.takeUnless { navigator.page.hidesTabs }, online, navigator::select, signInExpired) {
+    val marks by remember { graph.downloads.marks() }.collectAsStateWithLifecycle(emptyList())
+    // Here, and not in the player, so that the screen stays as it is from one episode to the next.
+    if (navigator.page is Destination.Play) FullScreen()
+    Shell(navigator.tab.takeUnless { navigator.page.hidesTabs }, online, navigator::select, signInExpired, queueNote(marks)) {
         NavDisplay(
             entries = visited.flatMap(entries::getValue),
             // Cross-fades cost frames on a slow tablet and add nothing here.
@@ -98,17 +101,20 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
     when (page) {
         Destination.Home -> HomeScreen(
             viewModel { HomeModel(library, downloads, connection, updates, crashes) },
-            viewModel { QueueModel(library, downloads, connection, settings, hasMobileData, scope) },
             HomeActions(
-                open,
                 play,
-                storage = { navigator.open(Destination.Storage) },
+                navigator::open,
+                library = { navigator.follow(Tab.Library) },
                 update = updates::install,
                 forgetCrash = crashes::forget,
                 signIn = { navigator.open(Destination.SignIn) },
             ),
+        )
+        Destination.Downloads -> DownloadsScreen(
+            viewModel { QueueModel(library, downloads, connection, settings, hasMobileData, scope) },
             onRules = { navigator.follow(Tab.Settings, Destination.Settings(SettingsSection.Downloads)) },
             onLibrary = { navigator.follow(Tab.Library) },
+            onStorage = { navigator.open(Destination.Storage) },
         )
         Destination.SignIn -> Box(Modifier.safeDrawingPadding()) { SignInScreen(viewModel { SignInModel(settings, graph::clientFor) }, navigator::back) }
         Destination.Storage -> StorageScreen(viewModel { StorageModel(downloads, volumes, scope) }, navigator::back)
@@ -125,11 +131,20 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             navigator::back,
             { navigator.open(Destination.Choose(page.id)) },
         ) { play(page.id) }
-        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, { navigator.open(Destination.Movie(it)) }, play)
+        is Destination.Show -> ShowScreen(
+            viewModel { ShowModel(page.id, library, downloads, connection) },
+            navigator::back,
+            play,
+            onOpen = { navigator.open(Destination.Movie(it)) },
+            onDownload = { navigator.open(Destination.ChooseEpisodes(page.id, it)) },
+        )
+        is Destination.ChooseEpisodes -> SeasonScreen(viewModel { SeasonModel(page.id, page.season, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back)
         is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back)
         is Destination.Play -> PlayerScreen(
             viewModel { PlayerModel(page.id, context, http, library, downloads, connection, settings, scope) },
             navigator::back,
+            onNext = { navigator.replace(Destination.Play(it)) },
+            onEnd = navigator::finish,
         )
     }
 }

@@ -21,6 +21,8 @@ data class QueueState(
     val rules: Settings,
     val onWifi: Boolean = true,
     val hasMobileData: Boolean = true,
+    /** What the finished downloads take up. */
+    val usedBytes: Long = 0,
 )
 
 class QueueModel(
@@ -36,7 +38,8 @@ class QueueModel(
         library.showTags(),
         settings.settings,
         connection.onWifi,
-    ) { queue, showTags, rules, onWifi -> QueueState(queue, showTags, rules, onWifi, hasMobileData) }
+        downloads.finished(),
+    ) { queue, showTags, rules, onWifi, finished -> QueueState(queue, showTags, rules, onWifi, hasMobileData, finished.sumOf { it.download.bytes }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun act(block: suspend () -> Unit) {

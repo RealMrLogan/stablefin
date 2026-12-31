@@ -13,14 +13,26 @@ import io.github.realmrlogan.stablefin.download.Downloads
 import io.github.realmrlogan.stablefin.download.usualChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class DetailState(val item: ItemEntity, val download: DownloadEntity?, val usual: DownloadChoice, val online: Boolean)
+data class DetailState(
+    val item: ItemEntity,
+    val download: DownloadEntity?,
+    val usual: DownloadChoice,
+    val online: Boolean,
+    /** The show that an episode belongs to. */
+    val show: ItemEntity? = null,
+)
 
 class DetailModel(
     private val id: String,
@@ -31,12 +43,16 @@ class DetailModel(
     decoders: Decoders,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val show = library.observe(id).map { it?.seriesId }.distinctUntilChanged().flatMapLatest { if (it == null) flowOf(null) else library.observe(it) }
+
     val state: StateFlow<DetailState?> = combine(
         library.observe(id),
         downloads.observe(id),
         settings.settings,
         connection.online,
-    ) { item, download, rules, online -> item?.let { DetailState(it, download, rules.usualChoice(it, decoders), online) } }
+        show,
+    ) { item, download, rules, online, show -> item?.let { DetailState(it, download, rules.usualChoice(it, decoders), online, show) } }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

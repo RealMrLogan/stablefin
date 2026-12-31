@@ -6,11 +6,11 @@ import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadMark
-import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.Settings
 import io.github.realmrlogan.stablefin.data.SettingsStore
+import io.github.realmrlogan.stablefin.data.nextEpisode
 import io.github.realmrlogan.stablefin.download.Decoders
 import io.github.realmrlogan.stablefin.download.DownloadChoice
 import io.github.realmrlogan.stablefin.download.Downloads
@@ -63,13 +63,9 @@ data class SeasonState(
     val volume: Volume,
     val keepFreeBytes: Long,
     val online: Boolean,
-    /** The episode to watch next, from any season. */
-    val next: ItemEntity?,
 ) {
     // Worked out once for each state, away from the main thread, because the page reads these for every episode.
     private val choices: Map<String, DownloadChoice> = episodes.associate { it.id to choose(it) }
-
-    fun isHere(item: ItemEntity): Boolean = marks[item.id]?.state == DownloadState.Done
 
     fun choice(item: ItemEntity): DownloadChoice = choices.getValue(item.id)
 
@@ -89,6 +85,7 @@ data class SeasonState(
 
 class SeasonModel(
     private val id: String,
+    season: Int,
     library: Library,
     private val downloads: Downloads,
     connection: Connection,
@@ -98,7 +95,7 @@ class SeasonModel(
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val edits = MutableStateFlow(
-        settings.settings.value.let { SeasonEdits(audio = it.audioLanguage, subtitle = it.subtitleLanguage, keep = it.keepResolution) },
+        settings.settings.value.let { SeasonEdits(season, audio = it.audioLanguage, subtitle = it.subtitleLanguage, keep = it.keepResolution) },
     )
 
     val state: StateFlow<SeasonState?> = combine(
@@ -125,11 +122,11 @@ class SeasonModel(
 
     fun change(edit: (SeasonEdits) -> SeasonEdits) = edits.update(edit)
 
-    fun download() {
+    fun download(onDone: () -> Unit) {
         val state = state.value ?: return
         val picks = state.chosen.map { it to state.choice(it) }
-        change { it.copy(picked = emptySet()) }
         appScope.launch { downloads.enqueue(picks) }
+        onDone()
     }
 }
 
@@ -164,15 +161,5 @@ internal fun seasonState(
         volume = volume,
         keepFreeBytes = rules.keepFreeGigabytes * 1_000_000_000L,
         online = online,
-        next = next,
     )
-}
-
-/** The one after the last that was watched, or that one if it was not finished. [all] is in order. */
-internal fun nextEpisode(all: List<ItemEntity>): ItemEntity? {
-    // Specials are season 0, and belong to no order.
-    val regular = all.filter { (it.season ?: 0) > 0 }.ifEmpty { all }
-    val last = regular.indexOfLast { it.played || it.positionTicks > 0 }
-    if (last >= 0 && regular[last].positionTicks > 0) return regular[last]
-    return regular.drop(last + 1).firstOrNull() ?: regular.firstOrNull { !it.played } ?: regular.firstOrNull()
 }

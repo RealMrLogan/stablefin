@@ -89,7 +89,7 @@ class JellyfinClient(
             "recursive" to "true",
             "includeItemTypes" to types.joinToString(","),
             "fields" to "SortName,Genres,DateCreated",
-            "enableImageTypes" to "Primary",
+            "enableImageTypes" to "Primary,Backdrop",
             "sortBy" to "SortName",
             "startIndex" to "$start",
             "limit" to "$limit",
@@ -103,7 +103,7 @@ class JellyfinClient(
             "userId" to userId,
             "ids" to id,
             "fields" to "SortName,Genres,DateCreated,Overview,MediaSources,Chapters,Trickplay",
-            "enableImageTypes" to "Primary",
+            "enableImageTypes" to "Primary,Backdrop",
         ),
     ).items.firstOrNull()
 
@@ -117,8 +117,20 @@ class JellyfinClient(
         ),
     ).items
 
-    fun imageUrl(itemId: String, tag: String?, widthPx: Int): String = url(
-        "Items/$itemId/Images/Primary",
+    /** The episode to go on with, for each show that was watched lately on any device. */
+    suspend fun nextUp(limit: Int): List<ItemDto> = get<ItemPage>(
+        url(
+            "Shows/NextUp",
+            "userId" to userId,
+            "limit" to "$limit",
+            "enableImageTypes" to "Primary",
+            "enableTotalRecordCount" to "false",
+        ),
+    ).items
+
+    /** A poster or still, or with [backdrop] the wide picture of a movie or show. */
+    fun imageUrl(itemId: String, tag: String?, widthPx: Int, backdrop: Boolean = false): String = url(
+        "Items/$itemId/Images/${if (backdrop) "Backdrop" else "Primary"}",
         "maxWidth" to "$widthPx",
         "quality" to "80",
         "tag" to tag,

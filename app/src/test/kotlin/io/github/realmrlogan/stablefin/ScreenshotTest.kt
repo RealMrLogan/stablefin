@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -24,6 +25,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.realmrlogan.stablefin.data.Chapter
 import io.github.realmrlogan.stablefin.data.DownloadEntity
 import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.DownloadWithItem
 import io.github.realmrlogan.stablefin.data.ItemEntity
@@ -97,19 +99,25 @@ abstract class Screens(private val shape: String) {
         download(poster("Nosferatu", 1901, played = true), DownloadState.Done, 1.6),
         download(poster("Detour", 1902), DownloadState.Done, 0.7),
     )
-    private val home = homeState(finished, emptyMap(), false)
+    private val started = finished.map { it.item }.filter { it.positionTicks > 0 } + poster("Charade", 1920, 0.5)
+
+    private fun home(online: Boolean) = homeState(started, finished.map { it.item }, emptyList(), online)
 
     @Test fun signIn() = shoot("SignIn") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}) }
 
     @Test fun signInAgain() = shoot("SignInAgain") { SignInContent(SignInState(), "http://192.168.1.20:8096", { _, _, _ -> }, {}, {}, renewing = true) }
 
     @Test fun homeWithExpiredSignIn() = shoot("Expired", Tab.Home, false) {
-        HomeContent(home.copy(signInExpired = true), QueueState(queue, emptyMap(), Settings()), HomeSection.Downloaded, {}, HomeActions(), QueueActions(), null)
+        HomeContent(home(false).copy(signInExpired = true), HomeActions())
     }
 
-    @Test fun home() = shoot("Main", Tab.Home, false) { homePage() }
+    @Test fun home() = shoot("Main", Tab.Home) { HomeContent(home(true), HomeActions()) }
 
-    @Test fun homeWithUpdate() = shoot("Update", Tab.Home) { homePage(newVersion = "0.4.0") }
+    @Test fun homeOffline() = shoot("Offline", Tab.Home, false) { HomeContent(home(false), HomeActions()) }
+
+    @Test fun homeEmpty() = shoot("Empty", Tab.Home) { HomeContent(HomeState(true, emptyList(), emptyList()), HomeActions()) }
+
+    @Test fun homeWithUpdate() = shoot("Update", Tab.Home) { HomeContent(home(true), HomeActions(), "0.4.0", "crash") }
 
     @Test fun about() = shoot("About", Tab.Settings) {
         SettingsContent(Settings(), facts, SettingsSection.About, {}, {}, {}, UpdateState.Ready("0.4.0"))
@@ -121,11 +129,11 @@ abstract class Screens(private val shape: String) {
         LibraryContent(LibraryState(LibraryFilter(unwatched = true), cells, false, false), "", {}, {}, {}, {})
     }
 
-    @Test fun detail() = shoot("Detail", Tab.Library) {
+    @Test fun detail() = shoot("Detail") {
         DetailContent(DetailState(charade, null, Settings().usualChoice(charade, SimpleTablet), true), {}, DetailActions())
     }
 
-    @Test fun detailStarted() = shoot("DetailStarted", Tab.Library) {
+    @Test fun detailStarted() = shoot("DetailStarted") {
         val started = charade.copy(positionTicks = hour, favorite = true)
         val copy = finished.first().download.copy(itemId = started.id)
         DetailContent(DetailState(started, copy, Settings().usualChoice(started, SimpleTablet), true), {}, DetailActions())
@@ -139,13 +147,20 @@ abstract class Screens(private val shape: String) {
         ChooseContent(chooseState(charade, Settings(), volumes[0], SimpleTablet).copy(bytes = 14_200_000_000), {}, {}, {})
     }
 
-    @Test fun season() = shoot("Season") {
-        val show = ItemEntity("p1", ItemType.Series, "Pioneer One", "pioneer one", 2010)
-        val episodes = List(6) {
-            charade.copy(id = "e$it", type = ItemType.Episode, name = "Episode title $it", seriesId = "p1", season = 1, episode = it + 1, runtimeTicks = hour * 35 / 60, sourceBytes = 3_000_000_000)
+    private val show = ItemEntity("p1", ItemType.Series, "Pioneer One", "pioneer one", 2010, overview = "An object from space falls over Montana, and the agents who follow its trail find a person inside.")
+    private val episodes by lazy {
+        List(6) {
+            charade.copy(id = "e$it", type = ItemType.Episode, name = "Episode title $it", seriesId = "p1", season = 1, episode = it + 1, runtimeTicks = hour * 35 / 60, sourceBytes = 3_000_000_000, played = it < 2, positionTicks = if (it == 2) hour / 5 else 0)
         }
-        val marks = List(4) { io.github.realmrlogan.stablefin.data.DownloadMark("e$it", "p1", DownloadState.Done, 1f) }
-        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true, SimpleTablet), {}, {}, {}, {}, {})
+    }
+    private val marks = List(4) { DownloadMark("e$it", "p1", DownloadState.Done, 1f) }
+
+    @Test fun show() = shoot("Show") { ShowContent(showState(show, episodes, marks, null, true), ShowActions()) }
+
+    @Test fun showOffline() = shoot("ShowOffline") { ShowContent(showState(show, episodes, marks, null, false), ShowActions()) }
+
+    @Test fun season() = shoot("Season") {
+        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true, SimpleTablet), {}, {}, {})
     }
 
     private val queue = listOf(
@@ -156,13 +171,9 @@ abstract class Screens(private val shape: String) {
         download(poster("Carnival of Souls", 1962), DownloadState.Failed, 1.3, 0f, "The server stopped responding"),
     )
 
-    @Test fun queue() = shoot("Queue", Tab.Home) { homePage(HomeSection.Queued) }
+    @Test fun queue() = shoot("Queue", Tab.Downloads) { DownloadsContent(QueueState(queue, emptyMap(), Settings(), usedBytes = 9_700_000_000), QueueActions()) }
 
-    @Composable
-    private fun homePage(section: HomeSection = HomeSection.Downloaded, newVersion: String? = null) =
-        HomeContent(home, QueueState(queue, emptyMap(), Settings()), section, {}, HomeActions(), QueueActions(), newVersion)
-
-    @Test fun storage() = shoot("Storage", Tab.Home, content = storagePage)
+    @Test fun storage() = shoot("Storage", Tab.Downloads, content = storagePage)
 
     protected val storagePage = @Composable {
         StorageContent(StorageState(finished, volumes), {}, {})
@@ -185,6 +196,10 @@ abstract class Screens(private val shape: String) {
     }
 
     @Test fun player() = player("Player", PlayerOverlay())
+
+    @Test fun upNext() = shoot("UpNext") {
+        Box(Modifier.fillMaxSize()) { UpNextCard(UpNext("e3", "Alone in the Night", "S1 E4, 35 min", null, true), {}, {}, Modifier.align(Alignment.BottomEnd)) }
+    }
 
     @Test fun playerDrag() = player("PlayerDrag", PlayerOverlay().apply { target = 7_690_000 })
 

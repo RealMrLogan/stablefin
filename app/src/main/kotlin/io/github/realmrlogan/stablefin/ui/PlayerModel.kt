@@ -29,6 +29,7 @@ import io.github.realmrlogan.stablefin.core.TICKS_PER_MS
 import io.github.realmrlogan.stablefin.data.Chapter
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadEntity
+import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.PreviewPictures
@@ -53,18 +54,27 @@ import io.github.realmrlogan.stablefin.stream.Streams
 import io.github.realmrlogan.stablefin.stream.closestTo
 import io.github.realmrlogan.stablefin.stream.forAutomatic
 import io.github.realmrlogan.stablefin.stream.streamQualities
+import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -95,7 +105,21 @@ data class PlayerState(
     /** Something that went wrong without stopping the video. */
     val notice: String? = null,
     val ended: Boolean = false,
+    /** The page of what is playing, once that is known. */
+    val page: Destination? = null,
 )
+
+/** The episode after the one that is playing. */
+data class UpNext(val id: String, val title: String, val detail: String, val stillTag: String?, val isHere: Boolean)
+
+/** The episode right after [id], also when it was watched before. Null if there is none, or if it needs a server that is away. */
+internal fun upNext(id: String, all: List<ItemEntity>, here: Set<String>, online: Boolean): UpNext? {
+    val current = all.firstOrNull { it.id == id } ?: return null
+    // Specials are season 0, and belong to no order.
+    if ((current.season ?: 0) == 0 && all.any { (it.season ?: 0) > 0 }) return null
+    val next = all.getOrNull(all.indexOf(current) + 1)?.takeIf { online || it.id in here } ?: return null
+    return UpNext(next.id, next.name, "S${next.season ?: 0} E${next.episode ?: 0}, ${Format.duration(next.runtimeTicks)}", next.imageTag, next.id in here)
+}
 
 /** Plays the copy on the tablet if there is one, and streams otherwise. */
 @OptIn(UnstableApi::class)
@@ -167,6 +191,15 @@ class PlayerModel(
                 .build()
         }
 
+    /** Only shows go on by themselves. */
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    val next: StateFlow<UpNext?> = library.observe(id).map { it?.seriesId }.distinctUntilChanged().flatMapLatest { show ->
+        if (show == null) return@flatMapLatest flowOf(null)
+        combine(library.episodes(show), downloads.marks(), connection.online) { episodes, marks, online ->
+            upNext(id, episodes, marks.filter { it.state == DownloadState.Done }.mapTo(HashSet()) { it.itemId }, online)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     init {
         player.addListener(Events())
         player.addAnalyticsListener(Loads())
@@ -192,7 +225,7 @@ class PlayerModel(
         val item = library.get(id) ?: return fail("This video is not in the library.")
         this.item = item
         download = downloads.finished(id)
-        _state.update { it.copy(title = item.fullTitle, local = download != null) }
+        _state.update { it.copy(title = item.fullTitle, local = download != null, page = item.seriesId?.let(Destination::Show) ?: Destination.Movie(id)) }
         player.playWhenReady = true
         withTimeoutOrNull(SCREEN_MS) { screen.await() }
         val start = item.positionTicks / TICKS_PER_MS
@@ -210,7 +243,13 @@ class PlayerModel(
 
     /** Chapters and preview pictures may arrive from the server after playback starts. */
     private suspend fun followDetails() {
-        viewModelScope.launch { connection.attempt { library.refreshItem(id) } }
+        viewModelScope.launch {
+            connection.attempt {
+                library.refreshItem(id)
+                // Playback can start on Home, before the page of the show has loaded the other episodes.
+                library.get(id)?.seriesId?.let { library.refreshEpisodes(it) }
+            }
+        }
         library.observe(id).filterNotNull().map { it.chapters to it.trickplay }.distinctUntilChanged().collect { (chapters, trickplay) ->
             val folder = downloads.finished(id)?.folder?.let(::File)
             val previews = trickplay?.let { PreviewSource(it, PreviewPictures(id, it, folder) { connection.client.value }) }

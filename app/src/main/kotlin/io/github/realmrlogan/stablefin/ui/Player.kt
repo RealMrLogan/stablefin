@@ -44,8 +44,10 @@ import kotlinx.coroutines.delay
 @SuppressLint("ClickableViewAccessibility") // The controls on top can do everything that a gesture does.
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
+fun PlayerScreen(model: PlayerModel, onBack: () -> Unit, onNext: (String) -> Unit, onEnd: (Destination) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
+    val next by model.next.collectAsStateWithLifecycle()
+    val leave = { state.page?.let(onEnd) ?: onBack() }
     val player = model.player
     val activity = LocalActivity.current ?: return
     val touch = remember(player, activity) { PlayerTouch(player, activity) }
@@ -62,7 +64,6 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
             retry = model::retry,
         )
     }
-    FullScreen()
     DisposableEffect(touch) { onDispose(touch::release) }
     LifecycleStartEffect(player) {
         onStopOrDispose {
@@ -70,7 +71,7 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
             model.save()
         }
     }
-    LaunchedEffect(state.ended) { if (state.ended) onBack() }
+    LaunchedEffect(state.ended, next == null) { if (state.ended && next == null) leave() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { context ->
@@ -104,6 +105,7 @@ fun PlayerScreen(model: PlayerModel, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         Overlay(state, overlay, touch.zoomed, { Progress(player.currentPosition, player.bufferedPosition) }, model::details, actions)
+        if (state.ended) next?.let { UpNextCard(it, { onNext(it.id) }, leave, Modifier.align(Alignment.BottomEnd)) }
         val message = touch.message ?: state.notice ?: "Connection lost. Reconnecting".takeIf { state.reconnecting && state.buffering }
         if (message != null) Pill(message, Modifier.align(Alignment.TopCenter))
         LaunchedEffect(touch.message, touch.isTouching) {
@@ -200,8 +202,9 @@ data class PlayerActions(
     val retry: () -> Unit = {},
 )
 
+/** Turns a phone sideways and hides the bars of Android, for as long as videos play. */
 @Composable
-private fun FullScreen() {
+fun FullScreen() {
     val activity = LocalActivity.current ?: return
     // Video is wide, and a phone is usually held upright. A tablet is large enough either way.
     if (thisDevice == "phone") {

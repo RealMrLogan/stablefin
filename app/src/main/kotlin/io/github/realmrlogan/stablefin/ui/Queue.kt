@@ -39,6 +39,7 @@ data class QueueActions(
     val resumeAll: () -> Unit = {},
     val rules: () -> Unit = {},
     val library: () -> Unit = {},
+    val storage: () -> Unit = {},
 )
 
 /** Pauses the whole queue, or resumes it when nothing in it is active. */

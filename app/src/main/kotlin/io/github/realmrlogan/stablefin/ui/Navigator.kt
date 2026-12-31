@@ -14,6 +14,9 @@ sealed interface Destination : NavKey {
     data object Library : Destination
 
     @Serializable
+    data object Downloads : Destination
+
+    @Serializable
     data object Storage : Destination
 
     @Serializable
@@ -28,6 +31,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Choose(val id: String) : Destination
 
+    /** Chooses episodes of a show to download. */
+    @Serializable
+    data class ChooseEpisodes(val id: String, val season: Int) : Destination
+
     @Serializable
     data class Play(val id: String) : Destination
 
@@ -36,12 +43,13 @@ sealed interface Destination : NavKey {
     data object SignIn : Destination
 
     /** These pages use the whole screen or have a bar of their own at the bottom. */
-    val hidesTabs: Boolean get() = this is Show || this is Choose || this is Play || this is SignIn
+    val hidesTabs: Boolean get() = this is Movie || this is Show || this is Choose || this is ChooseEpisodes || this is Play || this is SignIn
 }
 
 enum class Tab(val root: Destination, val label: String, val icon: () -> ImageVector) {
     Home(Destination.Home, "Home", { Icons.Home }),
     Library(Destination.Library, "Library", { Icons.Library }),
+    Downloads(Destination.Downloads, "Downloads", { Icons.Download }),
     Settings(Destination.Settings(), "Settings", { Icons.Settings }),
 }
 
@@ -87,6 +95,12 @@ class Navigator(private val stacks: Map<Tab, MutableList<Destination>>, private 
             pages.size > 1 -> pages.removeAt(pages.lastIndex)
             visited.size > 1 -> visited.removeAt(visited.lastIndex)
         }
+    }
+
+    /** Leaves the player after the last picture, for the page of what was watched. */
+    fun finish(page: Destination) {
+        back()
+        open(page)
     }
 
     private fun reset(tab: Tab, root: Destination) {
