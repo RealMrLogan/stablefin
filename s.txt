@@ -1,0 +1,97 @@
+Performing Streamed Install
+Success
+Found: field:Server address
+Found: field:Username
+Found: field:Password
+Found: Sign in
+Found: Library
+Found: Library
+Found: Shows
+Found: Show 01
+Success
+Performing Streamed Install
+Success
+Found: field:Server address
+Found: field:Username
+Found: field:Password
+Found: Sign in
+Found: Library
+Found: Library
+Found: Shows
+Found: Show 01
+Found: Settings
+Found: Library
+Found: Movies
+Found: Test Pattern
+Found: Shows
+Found: Show 01
+Found: Stream S1 E1
+Found: Stream S1 E1
+::error::"Resume stream of S1 E1" does not appear.
+ content-desc="Back"
+ text="Show 01"
+ text="Season 1, 14 episodes, 0 on this tablet"
+ text="Stream S1 E2"
+ text="Select next"
+ text="Select all"
+ text="Clear"
+ content-desc="Select Show 01 S01E01"
+ text="1"
+ text="Show 01 S01E01"
+ text="2 min, watched"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E02"
+ text="2"
+ text="Show 01 S01E02"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E03"
+ text="3"
+ text="Show 01 S01E03"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E04"
+ text="4"
+ text="Show 01 S01E04"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E05"
+ text="5"
+ text="Show 01 S01E05"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E06"
+ text="6"
+ text="Show 01 S01E06"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E07"
+ text="7"
+ text="Show 01 S01E07"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E08"
+ text="8"
+ text="Show 01 S01E08"
+ text="2 min"
+ text="Up to 16 MB"
+ content-desc="Select Show 01 S01E09"
+ text="Size per episode"
+ text="16"
+ text="MB"
+ content-desc="Smaller"
+ content-desc="Larger"
+ text="Original file, 2 min per episode"
+ text="Resolution"
+ content-desc="Resolution, Automatic"
+ text="Automatic"
+ text="Audio"
+ content-desc="Audio, Default"
+ text="Default"
+ text="Subtitles"
+ content-desc="Subtitles, Off"
+ text="Off"
+ text="0 episodes"
+ text="Up to 0 MB"
+ text="5.8 GB free on tablet storage"
+ text="Download"
