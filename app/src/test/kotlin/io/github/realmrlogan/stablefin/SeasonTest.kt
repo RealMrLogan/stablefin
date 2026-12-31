@@ -57,7 +57,7 @@ class SeasonTest {
     @Test
     fun `an episode that is downloading shows its progress`() {
         show()
-        compose.onNodeWithText("1 h, 42% downloaded", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("1 h 0 min, 42% downloaded", substring = true).assertIsDisplayed()
     }
 
     @Test

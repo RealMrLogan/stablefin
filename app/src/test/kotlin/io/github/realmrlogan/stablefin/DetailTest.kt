@@ -66,12 +66,12 @@ class DetailTest {
     @Test
     fun `an episode names its show and shows how far its download is`() {
         val episode = movie.copy(type = ItemType.Episode, seriesName = "Pioneer One", season = 1, episode = 3)
-        val running = DownloadEntity("m", DownloadState.Running, 1, DownloadKind.Converted, qualityLabel = "720p", folder = "/x", onCard = false, expectedBytes = 10_000_000, bytes = 5_000_000)
+        val running = DownloadEntity("m", DownloadState.Running, 1, DownloadKind.Converted, qualityLabel = "720p", folder = "/x", onCard = false, expectedBytes = 10_000_000, bytes = 5_000_000, fraction = 0.5f)
         show(episode, running)
         compose.onNodeWithText("Pioneer One, Season 1").assertExists()
         compose.onNodeWithText("Episode 3, 2 h", substring = true).assertExists()
         compose.onNodeWithText("Stream").assertExists()
-        compose.onNodeWithText("50", substring = true).assertExists()
+        compose.onNodeWithText("50% downloaded", substring = true).assertExists()
     }
 
     @Test
