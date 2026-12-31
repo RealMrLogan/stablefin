@@ -69,15 +69,22 @@ class Connection(val client: StateFlow<JellyfinClient?>) {
         false
     }
 
-    /** Calls [onAvailable] whenever a network appears that could lead to the server. */
-    fun watch(connectivity: ConnectivityManager, onAvailable: () -> Unit) {
+    /** Calls [onChange] whenever another network could lead to the server. */
+    fun watch(connectivity: ConnectivityManager, onChange: () -> Unit) {
+        // The system reports all changes on one thread.
+        val networks = mutableSetOf<Network>()
         connectivity.registerNetworkCallback(
             networkRequest(wifiOnly = false),
             object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = onAvailable()
+                override fun onAvailable(network: Network) {
+                    networks += network
+                    onChange()
+                }
 
                 override fun onLost(network: Network) {
-                    _online.value = false
+                    networks -= network
+                    // A phone drops mobile data when it joins Wi-Fi, and the server still answers there.
+                    if (networks.isEmpty()) _online.value = false else onChange()
                 }
             },
         )

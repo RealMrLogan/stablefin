@@ -1,10 +1,14 @@
 package io.github.realmrlogan.stablefin
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.realmrlogan.stablefin.data.DownloadEntity
+import io.github.realmrlogan.stablefin.data.DownloadKind
+import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.ItemType
 import io.github.realmrlogan.stablefin.data.Settings
@@ -14,6 +18,7 @@ import io.github.realmrlogan.stablefin.ui.DetailContent
 import io.github.realmrlogan.stablefin.ui.DetailState
 import io.github.realmrlogan.stablefin.ui.StablefinTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,11 +35,11 @@ class DetailTest {
     private val movie = ItemEntity("m", ItemType.Movie, "Movie", "movie", runtimeTicks = 2 * hour)
     private val calls = mutableListOf<String>()
 
-    private fun show(item: ItemEntity) {
+    private fun show(item: ItemEntity, download: DownloadEntity? = null) {
         // The page has a clock that never stops.
         compose.mainClock.autoAdvance = false
-        val actions = DetailActions(restart = { calls += "restart" }, favorite = { calls += "favorite $it" }, played = { calls += "played $it" })
-        compose.setContent { StablefinTheme { DetailContent(DetailState(item, null, Settings().usualChoice(item, SimpleTablet), true), {}, actions) } }
+        val actions = DetailActions(play = { calls += "play" }, restart = { calls += "restart" }, favorite = { calls += "favorite $it" }, played = { calls += "played $it" })
+        compose.setContent { StablefinTheme { DetailContent(DetailState(item, download, Settings().usualChoice(item, SimpleTablet), true), {}, actions) } }
         compose.mainClock.advanceTimeBy(100)
     }
 
@@ -46,6 +51,27 @@ class DetailTest {
         compose.onNodeWithText("Resume stream").assertExists()
         compose.onNodeWithText("Restart").performClick()
         assertEquals(listOf("restart"), calls)
+    }
+
+    @Test
+    fun `streaming comes before downloading`() {
+        show(movie)
+        val stream = compose.onNodeWithText("Stream").getUnclippedBoundsInRoot()
+        val download = compose.onNodeWithText("Download").getUnclippedBoundsInRoot()
+        assertTrue(stream.top < download.top || stream.left < download.left)
+        compose.onNodeWithText("Stream").performClick()
+        assertEquals(listOf("play"), calls)
+    }
+
+    @Test
+    fun `an episode names its show and shows how far its download is`() {
+        val episode = movie.copy(type = ItemType.Episode, seriesName = "Pioneer One", season = 1, episode = 3)
+        val running = DownloadEntity("m", DownloadState.Running, 1, DownloadKind.Converted, qualityLabel = "720p", folder = "/x", onCard = false, expectedBytes = 10_000_000, bytes = 5_000_000, fraction = 0.5f)
+        show(episode, running)
+        compose.onNodeWithText("Pioneer One, Season 1").assertExists()
+        compose.onNodeWithText("Episode 3, 2 h", substring = true).assertExists()
+        compose.onNodeWithText("Stream").assertExists()
+        compose.onNodeWithText("50% downloaded", substring = true).assertExists()
     }
 
     @Test

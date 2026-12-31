@@ -79,7 +79,7 @@ fun DetailContent(state: DetailState, onBack: () -> Unit, actions: DetailActions
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.Back, "Back", onBack)
-            Words("Library", Type.Body, color = Tide.Mist)
+            Words(item.seriesName?.let { "$it, ${seasonName(item.season ?: 0)}" } ?: "Library", Type.Body, color = Tide.Mist, maxLines = 1)
         }
         if (window.isPhone) {
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
@@ -116,7 +116,7 @@ fun DetailContent(state: DetailState, onBack: () -> Unit, actions: DetailActions
 private fun Title(item: ItemEntity, title: TextStyle, detail: TextStyle) {
     Words(item.name, title, maxLines = 4)
     Words(
-        listOf(Format.yearAndLength(item.year, item.runtimeTicks), item.genres.lowercase(Locale.ROOT)).filter { it.isNotEmpty() }.joinToString(", "),
+        listOf(item.episode?.let { "Episode $it" }.orEmpty(), Format.yearAndLength(item.year, item.runtimeTicks), item.genres.lowercase(Locale.ROOT)).filter { it.isNotEmpty() }.joinToString(", "),
         detail,
         color = Tide.Mist,
     )
@@ -155,20 +155,20 @@ private fun buttons(state: DetailState, act: DetailActions, askToRemove: () -> U
     fun quiet(label: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) = DetailButton(label, icon, Emphasis.Quiet, enabled, onClick)
     val started = state.item.positionTicks > 0
     val here = state.download?.state == DownloadState.Done
-    val stream = quiet(if (started) "Resume stream" else "Stream", Icons.Play, state.online, act.play)
+    val stream = main(if (started) "Resume stream" else "Stream", Icons.Play, state.online, act.play)
     val restart = if (started) listOf(quiet("Restart", Icons.Restart, here || state.online, act.restart)) else emptyList()
     val cancel = quiet("Cancel download", Icons.Close, onClick = askToRemove)
     return when (state.download?.state) {
-        null -> listOf(main("Download", Icons.Download, state.online, act.download), stream) + restart
+        null -> listOf(stream) + restart + quiet("Download", Icons.Download, state.online, act.download)
         DownloadState.Done -> listOf(
             main(if (started) "Resume" else "Play", Icons.Play, onClick = act.play),
         ) + restart + listOf(
             quiet("Change quality", null, state.online, act.download),
             quiet("Remove", Icons.Trash, onClick = askToRemove),
         )
-        DownloadState.Failed -> listOf(main("Try again", Icons.Retry, onClick = act.resumeDownload), cancel, stream) + restart
-        DownloadState.Paused -> listOf(main("Resume download", Icons.Retry, onClick = act.resumeDownload), cancel, stream) + restart
-        else -> listOf(cancel, stream) + restart
+        DownloadState.Failed -> listOf(stream) + restart + listOf(quiet("Retry download", Icons.Retry, onClick = act.resumeDownload), cancel)
+        DownloadState.Paused -> listOf(stream) + restart + listOf(quiet("Resume download", Icons.Retry, onClick = act.resumeDownload), cancel)
+        else -> listOf(stream) + restart + cancel
     }
 }
 

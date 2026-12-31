@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -17,7 +18,10 @@ import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -27,6 +31,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import io.github.realmrlogan.stablefin.Graph
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppRoot(graph: Graph) {
@@ -49,6 +54,16 @@ private fun SignedIn(graph: Graph) {
     val navigator = remember { Navigator(stacks, visited) }
     val online by graph.connection.online.collectAsStateWithLifecycle()
     val signInExpired by graph.connection.signInExpired.collectAsStateWithLifecycle(false)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // The server can come back without any change of the network.
+    if (!online && !signInExpired) LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(RETRY_MS)
+                graph.refresh()
+            }
+        }
+    }
     // All tabs stay remembered, so that each one looks the same when the user comes back to it.
     val entries = Tab.entries.associateWith { tab ->
         rememberDecoratedNavEntries(
@@ -70,6 +85,8 @@ private fun SignedIn(graph: Graph) {
         )
     }
 }
+
+private const val RETRY_MS = 10_000L
 
 private val NoTransition = EnterTransition.None togetherWith ExitTransition.None
 
@@ -108,7 +125,7 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             navigator::back,
             { navigator.open(Destination.Choose(page.id)) },
         ) { play(page.id) }
-        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, play)
+        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, { navigator.open(Destination.Movie(it)) }, play)
         is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back)
         is Destination.Play -> PlayerScreen(
             viewModel { PlayerModel(page.id, context, http, library, downloads, connection, settings, scope) },

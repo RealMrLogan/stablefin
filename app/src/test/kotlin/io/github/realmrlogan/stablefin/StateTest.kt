@@ -15,6 +15,7 @@ import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.ui.SeasonEdits
 import io.github.realmrlogan.stablefin.ui.SettingsFacts
 import io.github.realmrlogan.stablefin.ui.chooseState
+import io.github.realmrlogan.stablefin.ui.nextEpisode
 import io.github.realmrlogan.stablefin.ui.seasonState
 import io.github.realmrlogan.stablefin.ui.trade
 import java.io.File
@@ -150,6 +151,17 @@ class StateTest {
         assertEquals(1, state.season)
         assertEquals(listOf("e1", "e2"), state.episodes.map { it.id })
         assertEquals(listOf("e1"), state.chosen.map { it.id })
+    }
+
+    @Test
+    fun `the next episode follows the last one that was watched`() {
+        fun episode(season: Int, number: Int, played: Boolean = false, positionTicks: Long = 0) =
+            movie.copy(id = "$season-$number", type = ItemType.Episode, season = season, episode = number, played = played, positionTicks = positionTicks)
+        assertEquals("1-1", nextEpisode(listOf(episode(0, 1), episode(1, 1), episode(1, 2)))?.id)
+        assertEquals("2-1", nextEpisode(listOf(episode(1, 1), episode(1, 2, played = true), episode(2, 1)))?.id)
+        assertEquals("1-2", nextEpisode(listOf(episode(1, 1, played = true), episode(1, 2, positionTicks = 5), episode(1, 3)))?.id)
+        assertEquals("1-1", nextEpisode(listOf(episode(1, 1, played = true), episode(1, 2, played = true)))?.id)
+        assertEquals(null, nextEpisode(emptyList()))
     }
 
     @Test

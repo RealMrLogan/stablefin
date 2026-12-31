@@ -27,7 +27,7 @@ and settings stay. You can turn this off under Settings, About.
 - Opens straight into your library without a connection. Watch progress is saved on the tablet and sent to the
   server later. If another device watched the video more recently, that progress wins.
 - Download rules: Wi-Fi only, only while charging, space to keep free, microSD card or tablet storage.
-- Streams too. The original file plays whenever the device and the connection can handle it. Otherwise the app picks the
+- Streams movies and episodes too. The original file plays whenever the device and the connection can handle it. Otherwise the app picks the
   quality, lowers it before playback stops, and raises it again when there is room. You can also choose one yourself.
 - Goes on by itself after a lost connection, at the same place.
 - Favorites, played marks and "Restart" work without a connection as well, and reach the server later.

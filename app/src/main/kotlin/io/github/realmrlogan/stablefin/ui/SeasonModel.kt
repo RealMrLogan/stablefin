@@ -6,6 +6,7 @@ import io.github.realmrlogan.stablefin.core.Resolution
 import io.github.realmrlogan.stablefin.core.TICKS_PER_SECOND
 import io.github.realmrlogan.stablefin.data.Connection
 import io.github.realmrlogan.stablefin.data.DownloadMark
+import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.data.Library
 import io.github.realmrlogan.stablefin.data.Settings
@@ -62,9 +63,13 @@ data class SeasonState(
     val volume: Volume,
     val keepFreeBytes: Long,
     val online: Boolean,
+    /** The episode to watch next, from any season. */
+    val next: ItemEntity?,
 ) {
     // Worked out once for each state, away from the main thread, because the page reads these for every episode.
     private val choices: Map<String, DownloadChoice> = episodes.associate { it.id to choose(it) }
+
+    fun isHere(item: ItemEntity): Boolean = marks[item.id]?.state == DownloadState.Done
 
     fun choice(item: ItemEntity): DownloadChoice = choices.getValue(item.id)
 
@@ -139,8 +144,8 @@ internal fun seasonState(
     decoders: Decoders,
 ): SeasonState {
     val seasons = all.map { it.season ?: 0 }.distinct().sorted()
-    // Specials are season 0. Start with the first regular season.
-    val season = edits.season ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 1
+    val next = nextEpisode(all)
+    val season = edits.season ?: next?.season ?: seasons.firstOrNull() ?: 1
     val episodes = all.filter { (it.season ?: 0) == season }
     val limits = decoders.limits(episodes)
     return SeasonState(
@@ -159,5 +164,15 @@ internal fun seasonState(
         volume = volume,
         keepFreeBytes = rules.keepFreeGigabytes * 1_000_000_000L,
         online = online,
+        next = next,
     )
+}
+
+/** The one after the last that was watched, or that one if it was not finished. [all] is in order. */
+internal fun nextEpisode(all: List<ItemEntity>): ItemEntity? {
+    // Specials are season 0, and belong to no order.
+    val regular = all.filter { (it.season ?: 0) > 0 }.ifEmpty { all }
+    val last = regular.indexOfLast { it.played || it.positionTicks > 0 }
+    if (last >= 0 && regular[last].positionTicks > 0) return regular[last]
+    return regular.drop(last + 1).firstOrNull() ?: regular.firstOrNull { !it.played } ?: regular.firstOrNull()
 }

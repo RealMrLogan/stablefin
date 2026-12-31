@@ -145,7 +145,7 @@ abstract class Screens(private val shape: String) {
             charade.copy(id = "e$it", type = ItemType.Episode, name = "Episode title $it", seriesId = "p1", season = 1, episode = it + 1, runtimeTicks = hour * 35 / 60, sourceBytes = 3_000_000_000)
         }
         val marks = List(4) { io.github.realmrlogan.stablefin.data.DownloadMark("e$it", "p1", DownloadState.Done, 1f) }
-        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true, SimpleTablet), {}, {}, {}, {})
+        SeasonContent(seasonState(show, episodes, marks, SeasonEdits(picked = setOf("e4", "e5")), Settings(), volumes[1], true, SimpleTablet), {}, {}, {}, {}, {})
     }
 
     private val queue = listOf(
