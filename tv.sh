@@ -61,7 +61,7 @@ type_into() {
 }
 
 open_app() {
-  adb shell am start -W -n "$app/.MainActivity" > /dev/null
+  adb shell am start -W -n "$app/io.github.realmrlogan.stablefin.MainActivity" > /dev/null
 }
 
 no_crash() {
@@ -76,7 +76,7 @@ if [ "$SHAPE" = phone ]; then adb shell wm size 1080x2220; adb shell wm density 
 signin() { open_app; type_into "Server address" "http://10.0.2.2:8096"; type_into "Username" check; type_into "Password" check; tap "Sign in"; wait_for Library >/dev/null; }
 lists() { tap Library; tap Shows; wait_for "Show 01" >/dev/null; sleep 4; down; shot $1-shows; }
 adb install "$2"; signin; lists old; adb uninstall $app
-adb install "$1"; signin; lists new
+app=$app.debug; adb install "$1"; signin; lists new
 tap Settings; sleep 2; down; shot settings
 tap Library; tap Movies; tap "Test Pattern"; shot movie; adb shell input keyevent BACK
 tap Shows; sleep 1; tap "Show 01"; wait_for "Stream S1 E1" >/dev/null; shot show
