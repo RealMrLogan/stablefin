@@ -1,0 +1,23 @@
+Performing Streamed Install
+Success
+Found: field:Server address
+Found: field:Username
+Found: field:Password
+Found: Sign in
+Found: Library
+Found: Library
+Found: Movies
+Found: Test Pattern
+stablefin-check-8096
+Found: Test Pattern
+stablefin-check-8096
+Found: Library
+Found: Shows
+Found: Show 01
+Found: Stream S1 E1
+Found: Select .*(2|02)
+Found: Download.*
+Found: .*(% downloaded|waiting to download)
+Found: Show 01 S01E02
+Found: Play
+ALL-OK
