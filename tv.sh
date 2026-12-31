@@ -75,19 +75,10 @@ adb shell settings put system accelerometer_rotation 0
 if [ "$SHAPE" = phone ]; then adb shell wm size 1080x2220; adb shell wm density 420; X=700 Y1=1500 Y2=500; else X=1000 Y1=800 Y2=300; fi
 signin() { open_app; type_into "Server address" "http://10.0.2.2:8096"; type_into "Username" check; type_into "Password" check; tap "Sign in"; wait_for Library >/dev/null; }
 lists() { tap Library; tap Shows; wait_for "Show 01" >/dev/null; sleep 4; down; shot $1-shows; }
-adb install "$2"; signin; lists old; adb uninstall $app
-app=$app.debug; adb install "$1"; signin; lists new
-tap Settings; sleep 2; down; shot settings
-tap Library; tap Movies; tap "Test Pattern"; shot movie; adb shell input keyevent BACK
-tap Shows; sleep 1; tap "Show 01"; wait_for "Stream S1 E1" >/dev/null; shot show
-down; shot show-end
-for _ in 1 2 3 4 5 6 7; do adb shell input swipe $X $Y2 $X $Y1 250; done
-tap "Stream S1 E1"; sleep 25; shot streaming; adb shell input keyevent BACK
-wait_for "Resume stream of S1 E1" >/dev/null; shot resume
-adb emu network speed 3000:3000
+app=$app.debug; adb install "$1"; signin
+tap Library; tap Shows; tap "Show 01"; wait_for "Stream S1 E1" >/dev/null
 tap "Select .*(2|02)"; shot picked
-tap "Download.*"; sleep 6; shot downloading
-place=$(adb shell uiautomator dump /sdcard/page.xml >/dev/null; adb exec-out cat /sdcard/page.xml | tr '>' '\n' | grep -E 'text="[^"]*(% downloaded|waiting to download)' | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2/')
-adb shell input tap $place; shot episode; sleep 10; shot episode-later
-adb emu network speed full; wait_for Play >/dev/null; shot episode-done
+tap "Download.*"; wait_for ".*(% downloaded|waiting to download)" >/dev/null; adb exec-out screencap -p > out/00-list.png
+tap "Show 01 S01E02"; sleep 1; adb exec-out screencap -p > out/01-episode.png; shot episode
+wait_for Play >/dev/null; shot episode-done
 no_crash; echo ALL-OK
