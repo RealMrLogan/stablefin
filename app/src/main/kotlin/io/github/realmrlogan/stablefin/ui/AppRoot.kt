@@ -108,7 +108,7 @@ private fun Page(page: Destination, graph: Graph, navigator: Navigator) = with(g
             navigator::back,
             { navigator.open(Destination.Choose(page.id)) },
         ) { play(page.id) }
-        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, play)
+        is Destination.Show -> SeasonScreen(viewModel { SeasonModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back, { navigator.open(Destination.Movie(it)) }, play)
         is Destination.Choose -> ChooseScreen(viewModel { ChooseModel(page.id, library, downloads, connection, settings, volumes, decoders, scope) }, navigator::back)
         is Destination.Play -> PlayerScreen(
             viewModel { PlayerModel(page.id, context, http, library, downloads, connection, settings, scope) },

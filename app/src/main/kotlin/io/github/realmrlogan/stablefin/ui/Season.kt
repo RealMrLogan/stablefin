@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.realmrlogan.stablefin.data.DownloadMark
 import io.github.realmrlogan.stablefin.data.DownloadState
 import io.github.realmrlogan.stablefin.data.ItemEntity
 import io.github.realmrlogan.stablefin.download.limits
@@ -40,9 +44,9 @@ import io.github.realmrlogan.stablefin.text.Format
 import io.github.realmrlogan.stablefin.text.thisDevice
 
 @Composable
-fun SeasonScreen(model: SeasonModel, onBack: () -> Unit, onPlay: (String) -> Unit) {
+fun SeasonScreen(model: SeasonModel, onBack: () -> Unit, onOpen: (String) -> Unit, onPlay: (String) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
-    state?.let { SeasonContent(it, model::change, model::download, onBack, onPlay) }
+    state?.let { SeasonContent(it, model::change, model::download, onBack, onOpen, onPlay) }
 }
 
 @Composable
@@ -51,24 +55,29 @@ fun SeasonContent(
     onChange: ((SeasonEdits) -> SeasonEdits) -> Unit,
     onDownload: () -> Unit,
     onBack: () -> Unit,
+    onOpen: (String) -> Unit,
     onPlay: (String) -> Unit,
 ) {
     val window = currentWindow()
+    // Without a wide window, the download options would cover most of the list. So they only show for a selection.
+    val downloading = state.picked.isNotEmpty()
     // Kept here, so that turning the device does not lose the place in the list.
     val list = rememberLazyListState()
     val episodes = @Composable { modifier: Modifier, end: (@Composable () -> Unit)? ->
-        Episodes(state, onChange, onBack, onPlay, list, modifier, end)
+        Episodes(state, onChange, onBack, onOpen, onPlay, list, modifier, end)
     }
     when {
         window.isWide -> Row(Modifier.fillMaxSize()) {
             episodes(Modifier.weight(1f).fillMaxHeight(), null)
             Options(state, onChange, onDownload, Modifier.width(if (window.isShort) 360.dp else 420.dp).fillMaxHeight())
         }
+        !downloading -> episodes(Modifier.fillMaxSize(), null)
         window.fitsBottomPanel -> Column(Modifier.fillMaxSize()) {
-            episodes(Modifier.weight(1f).fillMaxWidth(), null)
+            // The options below stay clear of Android's own bar.
+            episodes(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars), null)
             CompactOptions(state, onChange, onDownload)
         }
-        else -> episodes(Modifier.fillMaxSize()) { CompactOptions(state, onChange, onDownload) }
+        else -> episodes(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.navigationBars)) { CompactOptions(state, onChange, onDownload) }
     }
 }
 
@@ -78,6 +87,7 @@ private fun Episodes(
     state: SeasonState,
     onChange: ((SeasonEdits) -> SeasonEdits) -> Unit,
     onBack: () -> Unit,
+    onOpen: (String) -> Unit,
     onPlay: (String) -> Unit,
     list: LazyListState,
     modifier: Modifier,
@@ -88,6 +98,7 @@ private fun Episodes(
         item(key = "header") {
             Column(Modifier.padding(top = currentWindow().top, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Header(state, onChange, onBack, Modifier.padding(horizontal = margin))
+                state.next?.let { NextButton(state, it, onPlay, Modifier.padding(horizontal = margin)) }
                 PickButtons(state, onChange, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin))
                 if (state.episodes.isEmpty()) {
                     val (title, detail) = if (state.online) "Loading episodes" to null else "No episodes" to "Connect to your server to load the episodes."
@@ -97,14 +108,14 @@ private fun Episodes(
         }
         items(state.episodes, key = { it.id }) { episode ->
             Column(Modifier.padding(horizontal = margin)) {
-                EpisodeRow(state, episode, onPlay) {
+                EpisodeRow(state, episode, onOpen) {
                     onChange { it.copy(picked = if (episode.id in it.picked) it.picked - episode.id else it.picked + episode.id) }
                 }
                 Rule()
             }
         }
         item(key = "end") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
             end?.invoke()
         }
     }
@@ -141,46 +152,77 @@ private fun Header(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) 
     }
 }
 
+/** Plays the episode to watch next: the copy on this device if there is one, and a stream otherwise. */
+@Composable
+private fun NextButton(state: SeasonState, next: ItemEntity, onPlay: (String) -> Unit, modifier: Modifier) {
+    val here = state.isHere(next)
+    val started = next.positionTicks > 0
+    val verb = if (here) (if (started) "Resume" else "Play") else if (started) "Resume stream of" else "Stream"
+    ActionButton(
+        "$verb S${next.season ?: 0} E${next.episode ?: 0}",
+        { onPlay(next.id) },
+        if (currentWindow().isPhone) modifier.fillMaxWidth() else modifier,
+        Emphasis.Main,
+        Icons.Play,
+        here || state.online,
+        Tide.MainActionHeight,
+    )
+}
+
 @Composable
 private fun PickButtons(state: SeasonState, onChange: ((SeasonEdits) -> SeasonEdits) -> Unit, modifier: Modifier) {
     val missing = state.missing
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActionButton(if (currentWindow().isPhone) "Next" else "Select next", {
+        ActionButton("Select next", {
             val next = missing.firstOrNull { !it.played } ?: missing.firstOrNull()
             onChange { it.copy(picked = setOfNotNull(next?.id)) }
         }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
-        ActionButton(if (currentWindow().isPhone) "All" else "Select all", { onChange { it.copy(picked = missing.mapTo(HashSet()) { e -> e.id }) } }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
-        ActionButton("Clear", { onChange { it.copy(picked = emptySet()) } }, emphasis = Emphasis.Outline)
+        ActionButton("Select all", { onChange { it.copy(picked = missing.mapTo(HashSet()) { e -> e.id }) } }, emphasis = Emphasis.Outline, enabled = missing.isNotEmpty())
+        ActionButton("Clear", { onChange { it.copy(picked = emptySet()) } }, emphasis = Emphasis.Outline, enabled = state.picked.isNotEmpty())
     }
 }
 
-private fun seasonName(number: Int) = if (number == 0) "Specials" else "Season $number"
+internal fun seasonName(number: Int) = if (number == 0) "Specials" else "Season $number"
 
 @Composable
-private fun EpisodeRow(state: SeasonState, episode: ItemEntity, onPlay: (String) -> Unit, onToggle: () -> Unit) {
+private fun EpisodeRow(state: SeasonState, episode: ItemEntity, onOpen: (String) -> Unit, onToggle: () -> Unit) {
     val mark = state.marks[episode.id]
-    val click = when {
-        mark?.state == DownloadState.Done -> Modifier.clickable(onClickLabel = "Play") { onPlay(episode.id) }
-        mark == null -> Modifier.toggleable(episode.id in state.picked, role = Role.Checkbox) { onToggle() }
-        else -> Modifier
-    }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).then(click).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClickLabel = "Open") { onOpen(episode.id) }.padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(if (currentWindow().isPhone) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-            if (mark == null) CheckSquare(episode.id in state.picked) else MarkBadge(markOf(mark.state, mark.fraction))
+        if (mark == null) {
+            val picked = episode.id in state.picked
+            Box(
+                Modifier.size(48.dp).toggleable(picked, role = Role.Checkbox) { onToggle() }.semanticsLabel("Select ${episode.name}"),
+                contentAlignment = Alignment.Center,
+            ) { CheckSquare(picked) }
+        } else {
+            Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { MarkBadge(markOf(mark.state, mark.fraction)) }
         }
         Words("${episode.episode ?: ""}", Type.Section, Modifier.widthIn(min = 28.dp), color = Tide.Mist)
         Column(Modifier.weight(1f)) {
             Words(episode.name, Type.Row, maxLines = 1)
-            Words(listOfNotNull(Format.duration(episode.runtimeTicks), if (episode.played) "watched" else null).joinToString(", "), Type.Label, color = Tide.Mist)
+            val watched = when {
+                episode.positionTicks > 0 -> Format.duration((episode.runtimeTicks - episode.positionTicks).coerceAtLeast(0)) + " left"
+                episode.played -> "${Format.duration(episode.runtimeTicks)}, watched"
+                else -> Format.duration(episode.runtimeTicks)
+            }
+            Words(listOfNotNull(watched, mark?.let(::progress)).joinToString(", "), Type.Label, color = if (mark?.state == DownloadState.Failed) Tide.Flare else Tide.Mist)
         }
         if (mark == null && episode.runtimeTicks > 0) {
             Words("Up to ${Format.size(state.choice(episode).expectedBytes(episode))}", Type.Strong)
         }
     }
+}
+
+private fun progress(mark: DownloadMark): String? = when (mark.state) {
+    DownloadState.Done -> null
+    DownloadState.Queued -> "waiting to download"
+    DownloadState.Running -> "${(mark.fraction * 100).toInt()}% downloaded"
+    DownloadState.Paused -> "paused at ${(mark.fraction * 100).toInt()}%"
+    DownloadState.Failed -> "download failed"
 }
 
 private const val LEAST_PER_HOUR = 150

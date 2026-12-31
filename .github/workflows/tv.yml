@@ -1,0 +1,28 @@
+name: TV shows
+on: {push: {branches: [ci-tv]}}
+permissions: {contents: write}
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: 21}
+      - run: ./gradlew :app:testDebugUnitTest --console=plain > g.txt 2>&1 || { echo "::error::$(grep -E 'FAILED|Error|at Season|at Detail|e: ' g.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; exit 1; }
+  look:
+    strategy: {fail-fast: false, matrix: {include: [{shape: tablet, api: 30}, {shape: tablet, api: 35}, {shape: phone, api: 30}]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: {SHAPE: "${{ matrix.shape }}", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sed -i "s/android-30/android-${{ matrix.api }}/" .github/scripts/start-emulator.sh
+          (.github/scripts/start-jellyfin.sh && ./shows.sh) > jf.txt 2>&1 & .github/scripts/start-emulator.sh; wait; tail -3 jf.txt
+          gh release download v0.3.40 -p '*.apk' -O old.apk
+          timeout 900 ./tv.sh new.apk old.apk > s.txt 2>&1 || true
+          echo "::notice::$(tail -30 s.txt | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
+          b=ci-tv-${{ matrix.shape }}${{ matrix.api }}
+          cd out && cp ../s.txt ../jf.txt . && git init -q && git checkout -q -b $b && git add . && git -c user.name=ci -c user.email=ci@example.invalid commit -qm out
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" $b
