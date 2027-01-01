@@ -96,7 +96,7 @@ echo "Download a movie"
 tap "Library"
 tap "Test Pattern"
 tap "Download"
-wait_for "Close" > /dev/null
+wait_for "Larger" > /dev/null
 tap "last:Download"
 wait_for "On this (tablet|phone)" > /dev/null
 

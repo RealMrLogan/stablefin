@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -57,7 +56,7 @@ fun ChooseContent(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -
     val window = currentWindow()
     if (window.isWide) {
         Row(Modifier.fillMaxSize()) {
-            if (!window.isShort) Source(state.item)
+            if (window.isRoomy) Source(state.item, onClose)
             Column(
                 Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState()).padding(36.dp, if (window.isShort) 16.dp else 22.dp),
@@ -86,11 +85,12 @@ fun ChooseContent(state: ChooseState, onChange: ((ChooseState) -> ChooseState) -
 private fun Top(item: ItemEntity, onClose: () -> Unit) {
     val window = currentWindow()
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A roomy window has both in the panel on the left.
+        if (!window.isRoomy) IconAction(Icons.Back, "Back", onClose)
         Column(Modifier.weight(1f)) {
             Words("Download", if (window.isPhone) Type.PhoneScreen else Type.Screen)
-            if (!window.isWide || window.isShort) Words(item.fullTitle, Type.Label, color = Tide.Mist, maxLines = 2)
+            if (!window.isRoomy) Words(item.fullTitle, Type.Label, color = Tide.Mist, maxLines = 2)
         }
-        IconAction(Icons.Close, "Close", onClose)
     }
 }
 
@@ -107,14 +107,12 @@ private fun Footer(state: ChooseState, onDownload: () -> Unit, modifier: Modifie
     }
 }
 
+/** The same panel as on the page of the movie, so the poster and the way back stay in place. */
 @Composable
-private fun Source(item: ItemEntity) {
-    Column(
-        Modifier.width(340.dp).fillMaxHeight().background(Tide.Hull).statusBarsPadding().padding(32.dp, 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        PosterArt(item.id, item.imageTag, item.name, Modifier.size(190.dp, 285.dp), large = true)
-        Words(item.fullTitle, Type.Screen, maxLines = 4)
+private fun Source(item: ItemEntity, onClose: () -> Unit) {
+    SidePanel(onClose, actions = {}) {
+        PosterArt(item.id, item.imageTag, item.name, Modifier.size(180.dp, 270.dp), large = true)
+        Words(item.fullTitle, Type.Feature, maxLines = 4)
         Words(Format.yearAndLength(item.year, item.runtimeTicks), Type.Body, color = Tide.Mist)
     }
 }
